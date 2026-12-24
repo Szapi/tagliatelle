@@ -19,10 +19,6 @@ namespace tagliatelle::_detail
     template<class> struct With{};
 
     template<class T, T> struct Constant {};
-    
-    // This trait can be used to detect if an expression is in fact a compile-time constant
-    template<class,class>    constexpr bool IsIntegralConstant = false;
-    template<class T, T val> constexpr bool IsIntegralConstant<T,std::integral_constant<T, val>> = true;
 
 // ----------------------------------------------------------------
 // Mathematical utilities

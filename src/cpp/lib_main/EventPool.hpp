@@ -1,9 +1,11 @@
 #pragma once
 
-#include "EventAttributes.hxx"
-#include "AttributeCodec.hxx"
+#include "EventAttributes.hpp"
+#include "AttributeCodec.hpp"
 #include "PagedArray.hpp"
 #include "Permit.hpp"
+
+#include "_EventClassDefinitionInclude.hpp"
 
 namespace tagliatelle
 {

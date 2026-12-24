@@ -1,15 +1,20 @@
+#pragma once
 
 #include <chrono>
 #include <string>
 #include <vector>
 
-#include "EventAttributes.hxx"
+#include "EventAttributes.hpp"
 #include "StableTextBuffer.hpp"
 #include "TrivialTextStorage.hpp"
+#include "SizeSensitiveTextStorage.hpp"
+#include "TruncatingTextStorage.hpp"
+#include "WordDictionary.hpp"
 
 namespace tagliatelle
 {
 
+    // TODO: Make these descriptions more precise...
     // Summary: The Codec<T> classes encode the different parts (attributes) of the event as POD
     //          (trivial) types for efficient storage and filtering.
     // Contract: Decoding events (for the UI or filtering) can be done without mutex locking,
@@ -25,26 +30,25 @@ namespace tagliatelle
     class Codec<T>
     {
     public:
-        using EncodedType = std::string_view;
-
-        static_assert(std::is_trivial_v<EncodedType>);
+        using EncodedType = tagl_string_view;
 
         [[nodiscard]] auto Encode(const auto& str) -> EncodedType
         {
-            return storage.Store(str);
+            std::string_view cpp_view = storage.Store(str);
+            return tagl_string_view{ .str = const_cast<char*>(cpp_view.data()), .len = cpp_view.length() };
         }
 
-        [[nodiscard]] auto Decode(const EncodedType str) const -> std::string_view
+        [[nodiscard]] auto Decode(const EncodedType e) const -> std::string_view
         {
-            return str;
+            return std::string_view{ e.str, e.len };
         }
 
     private:
         // Stable text buffers allow simultaneous encoding/decoding
         std::conditional_t<
-            T::LongTextHandling::value == LongTextHandlingStrategy::Keep,
-            _detail::SizeSensitiveTextStorage<T::MaxLength::value, T::PageSize::value>,
-            _detail::TruncatingTextStorage<T::MaxLength::value, T::PageSize::value>
+            T::LongTextHandling == LongTextHandlingStrategy::Keep,
+            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
+            TruncatingTextStorage<T::MaxLength, T::PageSize>
         > storage;
     };
     
@@ -55,9 +59,7 @@ namespace tagliatelle
     class Codec<T>
     {
     public:
-        using EncodedType = std::size_t;
-        
-        static_assert(std::is_trivial_v<EncodedType>);
+        using EncodedType = uint64_t;
 
         // Technically a compile-time construct, so parallel encoding/decoding is safe.
         // Nice-to-have in the future: Perfect hashing (e.g. gperf)
@@ -65,15 +67,16 @@ namespace tagliatelle
         {
             static_assert(std::ranges::is_sorted(T::Values));
             const auto it = std::ranges::lower_bound(T::Values, str);
+            // Note: operator== comparison of string_views could be omitted for performance --> new parameter for attribute
             if (it != T::Values.cend() && *it == str) [[likely]]
-                return std::distance(T::Values.cbegin(), it);
+                return static_cast<EncodedType>(std::distance(T::Values.cbegin(), it));
 
             return T::Values.size();
         }
 
         [[nodiscard]] constexpr auto Decode(const EncodedType n) const -> std::string_view
         {
-            if (n >= T::Values.size())
+            if (n >= T::Values.size()) [[unlikely]]
                 return "!INVALID ENUM!";
 
             return T::Values[n];
@@ -88,19 +91,18 @@ namespace tagliatelle
     template<class T> requires TimestampAttribute<T>
     class Codec<T>
     {
+        static_assert(std::is_same_v<TimestampType::rep, int64_t>);
     public:
-        using EncodedType = TimestampType;
-        
-        static_assert(std::is_trivial_v<EncodedType>);
+        using EncodedType = int64_t;
 
         [[nodiscard]] constexpr auto Encode(const TimestampType ts) -> EncodedType
         {
-            return ts;
+            return ts.time_since_epoch().count();
         }
 
-        [[nodiscard]] constexpr auto Decode(const EncodedType ts) const -> TimestampType
+        [[nodiscard]] constexpr auto Decode(const EncodedType e) const -> TimestampType
         {
-            return ts;
+            return TimestampType{ TimestampType::duration{ e } };
         }
     };
     
@@ -111,18 +113,16 @@ namespace tagliatelle
     class Codec<T>
     {
     public:
-        using EncodedType = std::size_t;
-        
-        static_assert(std::is_trivial_v<EncodedType>);
+        using EncodedType = uint64_t;
 
         [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
         {
-            if constexpr (T::LongTextHandling::value == LongTextHandlingStrategy::Truncate)
+            if constexpr (T::LongTextHandling == LongTextHandlingStrategy::Truncate)
             {
-                if (str.length() > T::MaxLength::value)
+                if (str.length() > T::MaxLength)
                 {
                     return Encode(
-                        std::string_view{str.data(), T::MaxLength::value}
+                        std::string_view{str.data(), T::MaxLength}
                     );
                 }
             }
@@ -132,17 +132,18 @@ namespace tagliatelle
 
         [[nodiscard]] auto Decode(const EncodedType n) const -> std::string_view
         {
-            dictionary.Decode(str);
+            dictionary.Decode(n);
         }
     
     private:
-        std::conditional_t<
-            T::LongTextHandling::value == LongTextHandlingStrategy::Keep,
-            _detail::SizeSensitiveTextStorage<T::MaxLength::value, T::PageSize::value>,
-            _detail::TruncatingTextStorage<T::MaxLength::value, T::PageSize::value>
-        > textStorage;
+        using TextStorageT = std::conditional_t<
+            T::LongTextHandling == LongTextHandlingStrategy::Keep,
+            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
+            TruncatingTextStorage<T::MaxLength, T::PageSize>
+        >;
 
-        WordDictionary dictionary{_detail::With<EncodedType>{}, textStorage.GetInterface()};
+        TextStorageT textStorage;
+        WordDictionary<EncodedType, decltype(textStorage.GetInterface())> dictionary{ textStorage.GetInterface() };
     };
     
 ///////////////////////////////////////////////////////////////////////////
@@ -153,9 +154,7 @@ namespace tagliatelle
     {
     public:
         using RawType     = typename T::Representation;
-        using EncodedType = Raw;
-        
-        static_assert(std::is_trivial_v<EncodedType>);
+        using EncodedType = RawType;
 
         [[nodiscard]] constexpr auto Encode(const RawType r) -> EncodedType
         {

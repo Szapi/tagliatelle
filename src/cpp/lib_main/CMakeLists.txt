@@ -1,54 +1,82 @@
-# Define source files
-set(TAGLIATELLE_SOURCES
-    Engine.cpp
-    StaticAssertions.cpp
-)
+## lib_main template: setup_lib_main function
+##
+## Usage:
+##   setup_lib_main(
+##       EVENT_CLASS_HEADER <path_to_header>
+##       [TARGET_SUFFIX <suffix>]
+##       [OUTPUT_TARGETS <var_name>]
+##   )
+function(setup_lib_main)
+    set(options)
+    set(one_value_args EVENT_CLASS_HEADER TARGET_SUFFIX OUTPUT_TARGETS)
+    set(multi_value_args)
 
-# Create shared library (DLL)
-add_library(tagliatelle SHARED
-    ${TAGLIATELLE_SOURCES}
-    tagliatelle_api.cpp
-)
+    cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
 
-# Create static library (for internal testing)
-add_library(tagliatelle_static STATIC
-    ${TAGLIATELLE_SOURCES}
-)
+    if(NOT DEFINED ARG_EVENT_CLASS_HEADER OR ARG_EVENT_CLASS_HEADER STREQUAL "")
+        message(FATAL_ERROR "setup_lib_main: EVENT_CLASS_HEADER is required")
+    endif()
 
-# Set common library properties
-foreach(target tagliatelle tagliatelle_static)
-    set_target_properties(${target} PROPERTIES
-        VERSION ${PROJECT_VERSION}
-        CXX_VISIBILITY_PRESET hidden
-        VISIBILITY_INLINES_HIDDEN ON
+    if(NOT EXISTS "${ARG_EVENT_CLASS_HEADER}")
+        message(FATAL_ERROR "setup_lib_main: EVENT_CLASS_HEADER file not found: ${ARG_EVENT_CLASS_HEADER}")
+    endif()
+
+    # Build target names
+    set(target_suffix "${ARG_TARGET_SUFFIX}")
+    set(shared_target "tagliatelle${target_suffix}")
+    set(static_target "tagliatelle${target_suffix}_static")
+    set(reflect_target "reflect_api_types${target_suffix}")
+
+    # Source files (absolute)
+    set(TAGLIATELLE_SOURCES
+        ${lib_main_src_dir}/Engine.cpp
+        ${lib_main_src_dir}/StaticAssertions.cpp
     )
-    
-    target_include_directories(${target} PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<INSTALL_INTERFACE:include>
+
+    add_library(${shared_target} SHARED
+        ${TAGLIATELLE_SOURCES}
+        ${lib_main_src_dir}/tagliatelle_api.cpp
     )
-endforeach()
 
-# Set shared library specific properties
-set_target_properties(tagliatelle PROPERTIES
-    SOVERSION 1
-)
+    add_library(${static_target} STATIC
+        ${TAGLIATELLE_SOURCES}
+    )
 
-# Set shared library specific compile definitions
-target_compile_definitions(tagliatelle PRIVATE TAGLIATELLE_EXPORTS)
+    foreach(target ${shared_target} ${static_target})
+        set_target_properties(${target} PROPERTIES
+            VERSION ${PROJECT_VERSION}
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON
+        )
 
+        target_include_directories(${target} PUBLIC
+            $<BUILD_INTERFACE:${lib_main_src_dir}>
+            $<INSTALL_INTERFACE:include>
+        )
 
-set(CLANG_P2996_INSTALL_DIR N:\\Dev\\clang_reflection_install_2)
+        target_compile_definitions(${target} PRIVATE TAGLIATELLE_EVENT_CLASS_HEADER="${ARG_EVENT_CLASS_HEADER}")
+    endforeach()
 
-add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/lib_main/asdf/asdf.exe
-    MAIN_DEPENDENCY ${CMAKE_SOURCE_DIR}/lib_main/asdf.cpp
-    COMMAND ${CLANG_P2996_INSTALL_DIR}\\bin\\clang++.exe ${CMAKE_SOURCE_DIR}/lib_main/asdf.cpp -std=c++26 -freflection-latest -I${CLANG_P2996_INSTALL_DIR}\\include\\c++\\v1 -L${CLANG_P2996_INSTALL_DIR}\\lib -o ${CMAKE_BINARY_DIR}/lib_main/asdf/asdf.exe)
+    set_target_properties(${shared_target} PROPERTIES SOVERSION 1)
+    target_compile_definitions(${shared_target} PRIVATE TAGLIATELLE_EXPORTS)
 
-add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/lib_main/incl/valami.hpp
-    MAIN_DEPENDENCY ${CMAKE_BINARY_DIR}/lib_main/asdf/asdf.exe
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib_main/incl
-    COMMAND ${CMAKE_BINARY_DIR}/lib_main/asdf/asdf.exe > ${CMAKE_BINARY_DIR}/lib_main/incl/valami.hpp)
+    add_executable(${reflect_target} ${lib_main_src_dir}/_ReflectApiTypes.cpp)
+    target_include_directories(${reflect_target} PRIVATE ${lib_main_src_dir})
+    target_compile_definitions(${reflect_target} PRIVATE TAGLIATELLE_EVENT_CLASS_HEADER="${ARG_EVENT_CLASS_HEADER}")
 
-add_custom_target(GeneratedHeaders DEPENDS ${CMAKE_BINARY_DIR}/lib_main/incl/valami.hpp)
+    set(generated_header_dir "${CMAKE_BINARY_DIR}/lib_main${target_suffix}/incl")
+    set(generated_header "${generated_header_dir}/ReflectedApiTypes.h")
 
-add_dependencies(tagliatelle GeneratedHeaders)
+    add_custom_command(OUTPUT ${generated_header}
+        DEPENDS ${reflect_target}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${generated_header_dir}
+        COMMAND ${CMAKE_BINARY_DIR}/bin/${reflect_target}.exe > ${generated_header}
+    )
+
+    add_custom_target(GeneratedHeaders${target_suffix} DEPENDS ${generated_header})
+    add_dependencies(${shared_target} GeneratedHeaders${target_suffix})
+
+    if(DEFINED ARG_OUTPUT_TARGETS)
+        set(${ARG_OUTPUT_TARGETS} ${shared_target} ${static_target} PARENT_SCOPE)
+    endif()
+endfunction()
