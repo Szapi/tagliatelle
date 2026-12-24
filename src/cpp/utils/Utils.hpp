@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <array>
-#include <ranges>
 #include <string_view>
 #include <type_traits>
 #include <tuple>
+#include <utility>
 
 #include "ClassUtils.hpp"
 #include "DebugMacros.hpp"
@@ -27,9 +27,9 @@ namespace tagliatelle::_detail
 // ----------------------------------------------------------------
 // Mathematical utilities
 
-    consteval bool IsPowerOfTwo(const std::size_t n)
+    [[nodiscard]] consteval bool IsPowerOfTwo(const std::size_t n)
     {
-        return (n >= 1) && ((n & (n - 1)) == 0);
+        return n != 0u && !(n & (n - 1u));
     }
 
     // Valid zero-based index for random-access container
@@ -92,20 +92,14 @@ namespace tagliatelle::_detail
 // Compile-time string operations
 
     template<std::size_t N>
-    consteval bool AreUnique(const std::array<std::string_view, N>& arr)
+    [[nodiscard]] consteval bool AreUnique(const std::array<std::string_view, N>& arr)
     {
-        for (std::size_t i = 0; i < N; ++i)
-        {
-            for (std::size_t j = 0; j < N; ++j)
-            {
-                if (i == j) continue;
-                if (arr[i] == arr[j]) return false;
-            }
-        }
-        return true;
+        auto copy = arr;
+        std::ranges::sort(copy);
+        return std::ranges::unique(copy).empty();
     }
 
-    consteval auto SortStrings(auto&&... strs)
+    [[nodiscard]] consteval auto SortStrings(auto&&... strs)
     {
         std::array<std::string_view, sizeof...(strs)> result{strs...};
         std::ranges::sort(result);
