@@ -2,10 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
+#include <meta>
+#include <ranges>
+#include <source_location>
 #include <string_view>
 #include <type_traits>
-#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "ClassUtils.hpp"
 #include "DebugMacros.hpp"
@@ -38,50 +42,50 @@ namespace tagl::_detail
 // ----------------------------------------------------------------
 // Parameter pack traits
 
+    template<class...>
+    struct TypePack {};
+
     template<class T, class...Pack>
-    concept UniqueInPack = requires
+    consteval bool UniqueIn(TypePack<Pack...> pack, std::source_location sl = std::source_location::current())
     {
-        std::get<T>(std::declval<std::tuple<Pack...>>());
-    };
+        static_assert(sizeof...(Pack) != 0);
+        using namespace std::string_literals;
+        using std::meta::dealias;
+
+        const auto n = std::ranges::count(std::array{dealias(^^Pack)...}, dealias(^^T));
+        if (n == 0)
+            throw std::meta::exception("Type '"s + std::meta::display_string_of(^^T) + "' not in pack", ^^pack, sl);
+        return n == 1;
+    }
 
     template<class...Pack>
-    constexpr bool UniquePack = (UniqueInPack<Pack, Pack...> && ...);
+    consteval bool UniqueTypes(TypePack<Pack...> = {})
+    {
+        static_assert(sizeof...(Pack) != 0);
+        using std::meta::dealias;
+        return ((std::ranges::count(std::array{dealias(^^Pack)...}, dealias(^^Pack)) == 1u) && ...);
+    }    
 
     // Zero-based index of a type in a pack
     template<class T, class...Pack>
-    consteval std::size_t _PackIndexImpl()
+    consteval std::size_t IndexOf(TypePack<Pack...> pack, std::source_location sl = std::source_location::current())
     {
-        static_assert(sizeof...(Pack) > 0, "PackIndex requires at least one type in the pack");
-        static_assert(UniquePack<Pack...>, "PackIndex requires unique types in the pack");
-        static_assert(UniqueInPack<T, Pack...>, "PackIndex requires T to be in the pack");
+        static_assert(sizeof...(Pack) != 0);
+        using namespace std::string_literals;
+        namespace m = std::meta;
+        namespace r = std::ranges;
+        namespace v = std::views;
 
-        bool found = false;
-        auto index = std::size_t{0};
-        auto countUntilT = [&]<class U>(With<U>)
-        {
-            if constexpr (std::is_same_v<T, U>)
-                found = true;
-            else
-                index += found ? 0 : 1;
-        };
-        (countUntilT(With<Pack>{}), ...);
-        if (!found)
-            throw "PackIndex: Type not found in pack";
-        return index;
-    }
+        const auto types = std::array{m::dealias(^^Pack)...};
+        const auto it    = r::find(types, m::dealias(^^T));
+        if (it == types.end())
+            throw m::exception("Type '"s + m::display_string_of(^^T) + "' not in pack", ^^pack, sl);
 
-    template<class T, class...Pack>
-    consteval std::size_t PackIndex()
-    {
-        // Validate the result at compile time
-        static_assert(
-            std::is_same_v<
-                T,
-                std::tuple_element_t<_PackIndexImpl<T, Pack...>(), std::tuple<Pack...>>
-            >,
-            "PackIndex internal error: type mismatch"
-        );
-        return _PackIndexImpl<T, Pack...>();
+        const std::size_t idx = std::distance(types.begin(), it);
+        if (r::contains(types | v::drop(idx+1), m::dealias(^^T)))
+            throw m::exception("Type '"s + m::display_string_of(^^T) + "' not unique in pack", ^^pack, sl);
+
+        return idx;
     }
     
 // ----------------------------------------------------------------

@@ -204,7 +204,7 @@ namespace tagl
     concept EventDefinition = requires
     {
         requires (EventAttribute<Attributes> && ...);
-        requires _detail::UniquePack<Attributes...>;
+        requires _detail::UniqueTypes<Attributes...>();
         requires _detail::TimestampCount<Attributes...> == 1;
         requires _detail::UnambiguousTiebrakers<Attributes...>();
     };
