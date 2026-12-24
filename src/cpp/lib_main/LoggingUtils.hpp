@@ -24,7 +24,7 @@ namespace tagl::logging
             case Level::Fatal:   return "Fatal"sv;
             default:             break;
         }
-        ASSERT(false, _F("Invalid logging level: {}", level));
+        ASSERT(false, F_("Invalid logging level: {}", level));
         return {};
     }
 

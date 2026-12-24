@@ -35,7 +35,7 @@ namespace tagl
             {
                 ASSERT(
                     CanFit(str),
-                    _F("StoreUnsafe: cannot fit string of length {}, remaining space is {}, page size is {}",
+                    F_("StoreUnsafe: cannot fit string of length {}, remaining space is {}, page size is {}",
                         str.size(), PageSz - occupied, PageSz)
                 );
                 const auto len = str.length();
@@ -117,7 +117,7 @@ namespace tagl
         // Copies the given string to the buffer and returns a view of it
         [[nodiscard]] std::string_view Store(const std::string_view str)
         {
-            ASSERT(str.size() <= PageSz, _F("StableTextBuffer: cannot fit string of length {}, page size is only {}", str.size(), PageSz));
+            ASSERT(str.size() <= PageSz, F_("StableTextBuffer: cannot fit string of length {}, page size is only {}", str.size(), PageSz));
 
             if (str.empty()) [[unlikely]]
                 return str;

@@ -58,7 +58,7 @@ namespace tagl
             {
                 ASSERT(
                     _detail::ValidIndexZB(idx, data),
-                    _F("Item index {} is out of range, data size: {}",
+                    F_("Item index {} is out of range, data size: {}",
                         idx,
                         data.size())
                 );
@@ -84,7 +84,7 @@ namespace tagl
         {
             ASSERT(
                 _detail::ValidIndexZB(idx, pages),
-                _F("Page index {} is out of range, number of pages: {}",
+                F_("Page index {} is out of range, number of pages: {}",
                     idx,
                     pages.size())
             );
