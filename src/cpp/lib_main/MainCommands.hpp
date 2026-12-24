@@ -3,7 +3,7 @@
 #include <string>
 #include <unordered_set>
 
-namespace tagliatelle::commands
+namespace tagl::commands
 {
 
     struct ImportEventsFromFiles
@@ -15,4 +15,4 @@ namespace tagliatelle::commands
 
     struct Shutdown {};
     
-} // namespace tagliatelle
+} // namespace tagl

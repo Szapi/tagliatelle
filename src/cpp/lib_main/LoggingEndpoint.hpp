@@ -4,7 +4,7 @@
 #include "FormatUtils.hpp"
 #include "LazyEvaluator.hpp"
 
-namespace tagliatelle::logging
+namespace tagl::logging
 {
     enum Level
     {
@@ -70,4 +70,4 @@ namespace tagliatelle::logging
         LogSink impl;
     };
 
-} // namespace tagliatelle::logging
+} // namespace tagl::logging

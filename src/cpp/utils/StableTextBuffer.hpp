@@ -8,7 +8,7 @@
 #include "StableTextStorageInterfaceConcept.hpp"
 #include "Utils.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     // Text buffer that can grow indefinitely without invalidating
@@ -146,4 +146,4 @@ namespace tagliatelle
         std::vector<Page*>      recycledPages;
     };
 
-} // namespace tagliatelle
+} // namespace tagl

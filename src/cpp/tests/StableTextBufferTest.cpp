@@ -14,5 +14,5 @@ TEST_CASE( "Factorials are computed", "[factorial]" ) {
     REQUIRE( factorial( 3) == 6 );
     REQUIRE( factorial(10) == 3'628'800 );
 
-    tagliatelle::StableTextBuffer<512> stb;
+    tagl::StableTextBuffer<512> stb;
 }

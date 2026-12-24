@@ -6,7 +6,7 @@
 #include <source_location>
 #include <string>
 
-namespace tagliatelle
+namespace tagl
 {
     
     [[nodiscard]] consteval auto MemberByName(std::meta::info closure,
@@ -22,4 +22,4 @@ namespace tagliatelle
         return *it;
     }
 
-} // namespace tagliatelle
+} // namespace tagl

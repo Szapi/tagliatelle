@@ -9,7 +9,7 @@
 
 int main ()
 {
-    using namespace tagliatelle;
+    using namespace tagl;
 
     std::ofstream logFile{"N:\\Kukaba_vele\\test.log"};
     auto logNode = logging::CreateSynchronizedNode(std::cout, logFile);

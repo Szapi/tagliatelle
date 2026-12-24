@@ -9,7 +9,7 @@
 #include "LoggingEndpoint.hpp"
 #include "DebugMacros.hpp"
 
-namespace tagliatelle::logging
+namespace tagl::logging
 {
 
     inline constexpr std::string_view ToString(const Level level)
@@ -77,4 +77,4 @@ namespace tagliatelle::logging
         };
     }
 
-} // namespace tagliatelle::logging
+} // namespace tagl::logging

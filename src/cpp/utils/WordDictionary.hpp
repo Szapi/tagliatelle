@@ -10,7 +10,7 @@
 #include "Utils.hpp"
 #include "Permit.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<
@@ -167,4 +167,4 @@ namespace tagliatelle
         std::vector<std::string_view>                    decodeMap;
     };
 
-} // namespace tagliatelle
+} // namespace tagl

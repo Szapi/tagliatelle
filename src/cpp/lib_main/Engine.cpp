@@ -2,7 +2,7 @@
 
 #include "Utils.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
 std::expected<std::unique_ptr<Engine>, std::string> Engine::CreateAndRun(const EngineArgs& args)
@@ -28,7 +28,7 @@ Engine::Engine(const EngineArgs& args) : logger{args.logger}
 
 Engine::~Engine()
 {
-    PushMessage(tagliatelle::commands::Shutdown{});
+    PushMessage(tagl::commands::Shutdown{});
     mainMessageThread->join();
     mainMessageThread.reset();
     logger.Info("Engine destroyed");
@@ -55,7 +55,7 @@ void Engine::PopAndHandleMessage()
         return message;
     });
 
-    if (std::holds_alternative<tagliatelle::commands::Shutdown>(message))
+    if (std::holds_alternative<tagl::commands::Shutdown>(message))
     {
         logger.Info("Engine shutdown requested");
         mainMessageThread->request_stop();
@@ -66,4 +66,4 @@ void Engine::PopAndHandleMessage()
     // TODO handle commands
 }
     
-} // namespace tagliatelle
+} // namespace tagl

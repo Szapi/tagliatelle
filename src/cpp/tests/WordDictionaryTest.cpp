@@ -15,10 +15,10 @@ TEST_CASE( "Factorials are computed 3", "[factorial]" ) {
     REQUIRE( factorial3( 3) == 6 );
     REQUIRE( factorial3(10) == 3'628'800 );
 
-    using namespace tagliatelle::_detail;
+    using namespace tagl::_detail;
 
-    tagliatelle::StableTextBuffer<1024> tbuf;
-    tagliatelle::WordDictionary dict{With<unsigned int>{}, tbuf.GetInterface(), Constant<unsigned int, 512>{}};
+    tagl::StableTextBuffer<1024> tbuf;
+    tagl::WordDictionary dict{With<unsigned int>{}, tbuf.GetInterface(), Constant<unsigned int, 512>{}};
     
     REQUIRE( dict.Encode("") == 0u);
     REQUIRE( dict.Encode("a") == 1u);

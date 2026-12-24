@@ -2,7 +2,7 @@
 
 #include <type_traits>
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<class T>
@@ -13,4 +13,4 @@ namespace tagliatelle
         Permit(const T*) {}
     };
     
-} // namespace tagliatelle
+} // namespace tagl

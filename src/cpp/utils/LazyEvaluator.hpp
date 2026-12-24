@@ -3,7 +3,7 @@
 #include <functional>
 #include <optional>
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<class Fn, class Ret>
@@ -43,4 +43,4 @@ namespace tagliatelle
         std::optional<Result> result{};
     };
     
-} // namespace tagliatelle
+} // namespace tagl

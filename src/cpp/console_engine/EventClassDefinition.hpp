@@ -2,7 +2,7 @@
 
 #include "EventAttributes.hpp"
 
-namespace tagliatelle::event_class
+namespace tagl::event_class
 {
 
 DEFINE_TIMESTAMP_PART(TimeStamp, 0);
@@ -18,13 +18,13 @@ DEFINE_NUMBER_PART(ThreadID, std::uint32_t, NOT_TIEBRAKER);
 
 DEFINE_TEXT_PART(Message, 256, 1024u * 1024u, Keep);
 
-} // namespace tagliatelle
+} // namespace tagl
 
 #define TAGLIATELLE_EVENT_CLASS \
-    tagliatelle::event_class::TimeStamp, \
-    tagliatelle::event_class::Severity, \
-    tagliatelle::event_class::ProcessID, \
-    tagliatelle::event_class::ThreadID, \
-    tagliatelle::event_class::Message, \
-    tagliatelle::event_class::Host, \
-    tagliatelle::event_class::Executable
+    tagl::event_class::TimeStamp, \
+    tagl::event_class::Severity, \
+    tagl::event_class::ProcessID, \
+    tagl::event_class::ThreadID, \
+    tagl::event_class::Message, \
+    tagl::event_class::Host, \
+    tagl::event_class::Executable

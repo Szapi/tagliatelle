@@ -5,7 +5,7 @@
 
 #include "ClassUtils.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<class T, class Mutex = std::mutex>
@@ -37,4 +37,4 @@ namespace tagliatelle
         T guarded;
     };
     
-} // namespace tagliatelle
+} // namespace tagl

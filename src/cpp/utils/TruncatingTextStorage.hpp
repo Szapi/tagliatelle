@@ -2,7 +2,7 @@
 
 #include "StableTextBuffer.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<std::size_t MaxSize, std::size_t PageSize> requires (MaxSize <= PageSize)
@@ -42,4 +42,4 @@ namespace tagliatelle
         StableTextBuffer<PageSize> storage;
     };
     
-} // namespace tagliatelle
+} // namespace tagl

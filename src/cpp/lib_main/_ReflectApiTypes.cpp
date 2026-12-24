@@ -7,7 +7,7 @@
 #include <iostream>
 #include <ranges>
 
-static_assert(tagliatelle::EventDefinition< TAGLIATELLE_EVENT_CLASS >);
+static_assert(tagl::EventDefinition< TAGLIATELLE_EVENT_CLASS >);
 
 template<class... Attr>
 consteval auto DefineEncodedEvent() -> std::string_view
@@ -19,8 +19,8 @@ consteval auto DefineEncodedEvent() -> std::string_view
 
     auto encodingOf = [](m::info attr) -> m::info
     {
-        m::info codec    = m::substitute(^^tagliatelle::Codec, { attr });
-        m::info encoding = tagliatelle::MemberByName(codec, "EncodedType");
+        m::info codec    = m::substitute(^^tagl::Codec, { attr });
+        m::info encoding = tagl::MemberByName(codec, "EncodedType");
         if (!m::is_type_alias(encoding))
             throw m::exception("Codec should have an 'EncodedType' member typedef", codec);
         return m::dealias(encoding);

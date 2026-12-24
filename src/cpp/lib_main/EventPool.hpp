@@ -7,7 +7,7 @@
 
 #include "_EventClassDefinitionInclude.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     // The Event Pool is the main data structure that holds all known events.
@@ -71,4 +71,4 @@ namespace tagliatelle
         > eventSourceInfoTexts;
     };
 
-} // namespace tagliatelle
+} // namespace tagl

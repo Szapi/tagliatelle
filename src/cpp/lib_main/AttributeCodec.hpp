@@ -11,7 +11,7 @@
 #include "TruncatingTextStorage.hpp"
 #include "WordDictionary.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     // TODO: Make these descriptions more precise...
@@ -167,4 +167,4 @@ namespace tagliatelle
         }
     };
 
-} // namespace tagliatelle
+} // namespace tagl

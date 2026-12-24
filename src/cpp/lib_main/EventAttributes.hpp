@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-namespace tagliatelle
+namespace tagl
 {
     
     enum class AttributeKind
@@ -68,7 +68,7 @@ namespace tagliatelle
             inline static constexpr std::size_t PageSize  = pageSize;                   \
             inline static constexpr LongTextHandlingStrategy LongTextHandling = LongTextHandlingStrategy:: longTextHandling; \
         }; \
-        static_assert(tagliatelle::TextAttribute<name>)
+        static_assert(tagl::TextAttribute<name>)
 
 ///////////////////////////////////////////////////////////////////////////
 // StaticEnumAttribute
@@ -87,7 +87,7 @@ namespace tagliatelle
             inline static constexpr AttributeKind Kind = AttributeKind::StaticEnum;         \
             inline static constexpr auto Values = _detail::SortStrings values ;             \
         }; \
-        static_assert(tagliatelle::StaticEnumAttribute<name>)
+        static_assert(tagl::StaticEnumAttribute<name>)
 
 ///////////////////////////////////////////////////////////////////////////
 // NumberAttribute
@@ -106,7 +106,7 @@ namespace tagliatelle
             inline static constexpr AttributeKind Kind = AttributeKind::Number;         \
             using Representation = representation;                                      \
         }; \
-        static_assert(tagliatelle::NumberAttribute<name>)
+        static_assert(tagl::NumberAttribute<name>)
 
 ///////////////////////////////////////////////////////////////////////////
 // TimestampAttribute
@@ -123,8 +123,8 @@ namespace tagliatelle
             TIEBRAKER(tiebrakerRank);                                                       \
             inline static constexpr AttributeKind Kind = AttributeKind::Timestamp;          \
         }; \
-        static_assert(tagliatelle::EventAttribute<name>); \
-        static_assert(tagliatelle::TimestampAttribute<name>)
+        static_assert(tagl::EventAttribute<name>); \
+        static_assert(tagl::TimestampAttribute<name>)
 
 ///////////////////////////////////////////////////////////////////////////
 // DynamicEnumAttribute
@@ -149,7 +149,7 @@ namespace tagliatelle
             inline static constexpr std::size_t PageSize  = pageSize;                           \
             inline static constexpr LongTextHandlingStrategy LongTextHandling = LongTextHandlingStrategy:: longTextHandling; \
         }; \
-        static_assert(tagliatelle::DynamicEnumAttribute<name>)
+        static_assert(tagl::DynamicEnumAttribute<name>)
 
 ///////////////////////////////////////////////////////////////////////////
 // EventDefinition
@@ -209,4 +209,4 @@ namespace tagliatelle
         requires _detail::UnambiguousTiebrakers<Attributes...>();
     };
 
-} // namespace tagliatelle
+} // namespace tagl

@@ -11,7 +11,7 @@
 #include "MutexGuarded.hpp"
 #include "LoggingEndpoint.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     struct EngineArgs
@@ -31,9 +31,9 @@ namespace tagliatelle
         IMMOVABLE(Engine);
 
         using Message = std::variant<
-            tagliatelle::commands::ImportEventsFromFiles,
-            tagliatelle::commands::ClearEventPool,
-            tagliatelle::commands::Shutdown
+            tagl::commands::ImportEventsFromFiles,
+            tagl::commands::ClearEventPool,
+            tagl::commands::Shutdown
         >;
 
         void PushMessage(Message message);
@@ -50,4 +50,4 @@ namespace tagliatelle
         logging::Endpoint& logger;
     };
 
-} // namespace tagliatelle
+} // namespace tagl

@@ -3,7 +3,7 @@
 #include "StableTextBuffer.hpp"
 #include "TrivialTextStorage.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<std::size_t Threshold, std::size_t PageSize> requires (Threshold <= PageSize)
@@ -42,4 +42,4 @@ namespace tagliatelle
         TrivialTextStorage longStorage;
     };
     
-} // namespace tagliatelle
+} // namespace tagl

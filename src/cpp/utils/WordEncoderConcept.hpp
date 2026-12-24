@@ -3,7 +3,7 @@
 #include <concepts>
 #include <string_view>
 
-namespace tagliatelle::concepts
+namespace tagl::concepts
 {
 
     template<class T>
@@ -13,4 +13,4 @@ namespace tagliatelle::concepts
         { t.Encode(sv) } -> std::same_as<typename T::EncodedType>;
     };
 
-} // namespace tagliatelle::concepts
+} // namespace tagl::concepts

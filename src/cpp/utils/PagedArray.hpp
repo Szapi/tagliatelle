@@ -9,7 +9,7 @@
 
 #include "Utils.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     template<class T, std::size_t PageSz>
@@ -175,4 +175,4 @@ namespace tagliatelle
         std::size_t       currentPage = 0; // Zero-based index of the last non-empty page
     };
 
-} // namespace tagliatelle
+} // namespace tagl

@@ -7,7 +7,7 @@
 #include "StableTextStorageInterfaceConcept.hpp"
 #include "Utils.hpp"
 
-namespace tagliatelle
+namespace tagl
 {
 
     class TrivialTextStorage
@@ -46,4 +46,4 @@ namespace tagliatelle
         std::vector<std::string> storage;
     };
     
-} // namespace tagliatelle
+} // namespace tagl

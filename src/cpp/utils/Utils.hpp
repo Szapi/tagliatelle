@@ -10,7 +10,7 @@
 #include "ClassUtils.hpp"
 #include "DebugMacros.hpp"
     
-namespace tagliatelle::_detail
+namespace tagl::_detail
 {
 
 // ----------------------------------------------------------------
@@ -102,4 +102,4 @@ namespace tagliatelle::_detail
         return result;
     }
 
-} // namespace tagliatelle::_detail
+} // namespace tagl::_detail
