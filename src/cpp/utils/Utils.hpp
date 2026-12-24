@@ -33,10 +33,11 @@ namespace tagl::_detail
     }
 
     // Valid zero-based index for random-access container
-    constexpr bool ValidIndexZB(const auto idxUntyped, const auto& container)
+    template<class Int, class Cont>
+    [[nodiscard]] constexpr bool ValidIndexZB(const Int idx, const Cont& container)
     {
-        const auto idx = static_cast<std::size_t>(idxUntyped);
-        return (idx >= 0) && (idx < container.size());
+        static_assert(std::ranges::random_access_range<Cont>);
+        return idx >= 0 && static_cast<std::size_t>(idx) < container.size();
     }
 
 // ----------------------------------------------------------------
