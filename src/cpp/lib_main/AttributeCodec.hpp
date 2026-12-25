@@ -132,7 +132,7 @@ namespace tagl
 
         [[nodiscard]] auto Decode(const EncodedType n) const -> std::string_view
         {
-            dictionary.Decode(n);
+            return dictionary.Decode(n);
         }
     
     private:
