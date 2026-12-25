@@ -6,7 +6,7 @@
 
     #include "FormatUtils.hpp"
 
-    #define ASSERT(expr,msg) if (!expr) [[unlikely]] throw std::runtime_error(std::string{msg})
+    #define ASSERT(expr,msg) if (!(expr)) [[unlikely]] throw std::runtime_error(std::string{msg})
 
 #else
 

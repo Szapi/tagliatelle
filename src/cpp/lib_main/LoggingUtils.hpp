@@ -5,6 +5,7 @@
 #include <iterator>
 #include <ranges>
 #include <syncstream>
+#include <utility>
 
 #include "LoggingEndpoint.hpp"
 #include "DebugMacros.hpp"
@@ -24,7 +25,7 @@ namespace tagl::logging
             case Level::Fatal:   return "Fatal"sv;
             default:             break;
         }
-        ASSERT(false, F_("Invalid logging level: {}", level));
+        ASSERT(false, F_("Invalid logging level: {}", std::to_underlying(level)));
         return {};
     }
 

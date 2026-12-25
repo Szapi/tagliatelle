@@ -1,10 +1,8 @@
 #pragma once
 
-// TODO correct includes
-#include <algorithm> // std::copy_n, std::ranges::for_each
-#include <array>
-#include <forward_list>
-#include <string_view>
+#include <algorithm>
+#include <ranges>
+#include <type_traits>
 #include <vector>
 
 #include "Utils.hpp"
@@ -21,7 +19,7 @@ namespace tagl
         static_assert(_detail::IsPowerOfTwo(PageSz), "PagedArray page size should be a power of 2");
 #endif
 
-        using Ref = T&;
+        using Ref      = T&;
         using ConstRef = const T&;
 
         class Page
@@ -44,8 +42,7 @@ namespace tagl
             
             bool CanStore(const std::size_t n)
             {
-                const auto remainingCapacity = PageSz - Size();
-                return n <= remainingCapacity;
+                return Size() < PageSz && n <= (PageSz - Size());
             }
 
             // Destroy all stored objects, but keep the allocated memory
@@ -58,9 +55,7 @@ namespace tagl
             {
                 ASSERT(
                     _detail::ValidIndexZB(idx, data),
-                    F_("Item index {} is out of range, data size: {}",
-                        idx,
-                        data.size())
+                    F_("Item index {} is out of range, data size: {}", idx, data.size())
                 );
                 return data.at(static_cast<std::size_t>(idx));
             }
@@ -70,10 +65,10 @@ namespace tagl
                 return const_cast<Page*>(this)->At(idx);
             }
 
-            template<class... Args>
-            Ref EmplaceUnsafe(Args&&... args)
+            Ref EmplaceUnsafe(auto&&... args)
             {
-                return data.emplace_back(std::forward<Args>(args)...);
+                ASSERT(CanStore(1), "PagedArray page is already full");
+                return data.emplace_back(std::forward<decltype(args)>(args)...);
             }
 
         private:
@@ -84,9 +79,7 @@ namespace tagl
         {
             ASSERT(
                 _detail::ValidIndexZB(idx, pages),
-                F_("Page index {} is out of range, number of pages: {}",
-                    idx,
-                    pages.size())
+                F_("Page index {} is out of range, number of pages: {}", idx, pages.size())
             );
             return pages.at(idx);
         }
@@ -122,8 +115,7 @@ namespace tagl
 
         void Recycle()
         {
-            for (auto& p : pages)
-                p.Recycle();
+            std::ranges::for_each(pages | std::views::reverse, &Page::Recycle);
             currentPage = 0;
         }
 
@@ -151,13 +143,13 @@ namespace tagl
                 pages.emplace_back();
                 currentPage = 0;
             }
-
-            if (!NthPage(currentPage).CanFit(1)) [[unlikely]]
+            else if (!NthPage(currentPage).CanStore(1))
             {
-                pages.emplace_back();
+                // Reuse the next recycled page if there is one
+                if (currentPage + 1 == pages.size())
+                    pages.emplace_back();
                 ++currentPage;
             }
-
             return NthPage(currentPage).EmplaceUnsafe(std::forward<Args>(args)...);
         }
 
@@ -165,9 +157,8 @@ namespace tagl
         {
             if (pages.empty())
                 return 0;
-
             const auto fullPages = currentPage;
-            return (fullPages * PageSz) + NthPage(currentPage).Size();
+            return fullPages * PageSz + NthPage(currentPage).Size();
         }
 
     private:
