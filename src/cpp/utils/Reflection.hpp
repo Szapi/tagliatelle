@@ -1,25 +1,25 @@
 #pragma once
 
-#include <algorithm>
 #include <meta>
-#include <string_view>
+#include <ranges>
 #include <source_location>
+#include <string_view>
 #include <string>
 
 namespace tagl
 {
     
-    [[nodiscard]] consteval auto MemberByName(std::meta::info closure,
-                                              std::string_view name,
-                                              std::source_location sl = std::source_location::current())
+    [[nodiscard]] consteval auto MemberByName(const std::meta::info closure,
+                                              const std::string_view name,
+                                              const std::source_location sl = std::source_location::current())
         -> std::meta::info
     {
-        namespace m  = std::meta;
-        auto members = m::members_of(closure, m::access_context::unchecked());
-        auto it      = std::ranges::find(members, name, &m::identifier_of);
-        if (it == members.end())
-            throw m::exception(std::string{"Member not found: '"} + name + "'", closure, sl);
-        return *it;
+        namespace m = std::meta;
+
+        for (auto mem : m::members_of(closure, m::access_context::unchecked()) | std::views::filter(&m::has_identifier))
+            if (name == m::identifier_of(mem))
+                return mem;
+        throw m::exception(std::string{"Member not found: '"} + name + "'", closure, sl);
     }
 
 } // namespace tagl

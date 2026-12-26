@@ -1,10 +1,8 @@
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
 #include <cstddef>
-#include <iterator>
-#include <meta>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "Reflection.hpp"
 #include "StableTextBuffer.hpp"
 
 using namespace std::string_view_literals;
@@ -31,19 +30,12 @@ namespace
     static_assert(std::is_nothrow_move_constructible_v<Buffer>);
     static_assert(std::is_nothrow_move_assignable_v<Buffer>);
 
-    template<class T>
-    consteval std::meta::info PagesMember()
-    {
-        const auto members = std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::unchecked());
-        return *std::ranges::find(members, "pages"sv, std::meta::identifier_of);
-    }
-
     // Number of allocated pages. The public interface does not expose it,
     // but it is the only difference between Clear, Recycle and Prune in some cases.
     template<std::size_t PageSz>
     std::ptrdiff_t PageCount(const StableTextBuffer<PageSz>& buf)
     {
-        return std::ranges::distance(buf.[:PagesMember<StableTextBuffer<PageSz>>():]);
+        return std::ranges::distance(buf.[:tagl::MemberByName(^^StableTextBuffer<PageSz>, "pages"):]);
     }
 
     // Stores one page-sized string per letter, returns the views in the same order
