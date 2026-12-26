@@ -39,24 +39,24 @@ namespace tagl
 
         EncodeType Encode(const std::string_view str)
         {
-            if (str.empty())
-                return EmptyEncoded;
+            if (const auto known = TryEncode(str); known.has_value()) [[likely]]
+                return *known;
 
             if (MaxValue == nextValue) [[unlikely]]
-                return TryEncode(str).value_or(MaxValue);
+                return MaxValue;
 
-            const auto [it, inserted] = encodeMap.try_emplace(str, nextValue);
-            if (inserted)
-            {
-                const_cast<std::string_view&>(it->first) = texts.Store(str);
-                decodeMap.emplace_back(it->first);
-                ASSERT(str == Decode(nextValue), "WordDictionary: encoding error");
-                ++nextValue;
-                if (MaxValue == nextValue)
-                    decodeMap.emplace_back(DictionaryFullString);
-            }
+            // Store can throw, so it must precede any change of the dictionary
+            const auto stored = texts.Store(str);
+            ASSERT(str == stored && decodeMap.size() == static_cast<std::size_t>(nextValue), "WordDictionary: encoding error");
 
-            return it->second;
+            const auto encoded = nextValue;
+            encodeMap.emplace(stored, encoded);
+            decodeMap.emplace_back(stored);
+            ++nextValue;
+            if (MaxValue == nextValue)
+                decodeMap.emplace_back(DictionaryFullString);
+
+            return encoded;
         }
 
         std::optional<EncodeType> TryEncode(const std::string_view str)
@@ -97,19 +97,18 @@ namespace tagl
                 if (const auto attempt = master->TryEncode(str); attempt.has_value())
                     return *attempt;
 
-                if (nextValue == MaxValue)
-                {
-                    const auto it = encodeMap.find(str);
-                    return it != encodeMap.end() ? it->second : MaxValue;
-                }
+                if (const auto it = encodeMap.find(str); it != encodeMap.end())
+                    return it->second;
 
-                const auto [it, inserted] = encodeMap.try_emplace(str, nextValue);
-                if (inserted)
-                {
-                    const_cast<std::string_view&>(it->first) = master->GetStorage(Permit{ this }).Store(str);
-                    ++nextValue;
-                }
-                return it->second;
+                if (MaxValue == nextValue) [[unlikely]]
+                    return MaxValue;
+
+                // Store can throw, so it must precede any change of the expander
+                const auto stored  = master->GetStorage(Permit{ this }).Store(str);
+                const auto encoded = nextValue;
+                encodeMap.emplace(stored, encoded);
+                ++nextValue;
+                return encoded;
             }
 
         private:
@@ -126,10 +125,11 @@ namespace tagl
         bool Merge(Expander&& expander)
         {
             ASSERT(this == expander.master, "Trying to merge foreign dictionary expander");
-            ASSERT(decodeMap.size() + expander.encodeMap.size() == expander.nextValue, "Expander item count error");
 
             if (expander.encodeMap.empty())
                 return false;
+
+            ASSERT(decodeMap.size() + expander.encodeMap.size() == expander.nextValue, "Expander item count error");
 
             // Update nextValue
             nextValue = expander.nextValue;
@@ -164,7 +164,9 @@ namespace tagl
         EncodeType  nextValue = StartingValue;
 
         std::unordered_map<std::string_view, EncodeType> encodeMap;
-        std::vector<std::string_view>                    decodeMap;
+
+        // Indexed by the encoded value, the first item is the reserved empty string
+        std::vector<std::string_view> decodeMap{std::string_view{}};
     };
 
 } // namespace tagl
