@@ -1,16 +1,53 @@
 #include "Engine.hpp"
 
+#include <atomic>
+#include <queue>
+#include <thread>
+
+#include "EventPool.hpp"
+#include "MutexGuarded.hpp"
 #include "Utils.hpp"
 
 namespace tagl
 {
+
+struct Engine::Impl
+{
+    Impl(const EngineArgs&);
+    ~Impl();
+    IMMOVABLE(Impl);
+
+    void PushMessage(Message message);
+    void PopAndHandleMessage();
+
+    logging::Endpoint& logger;
+    ConfiguredEventPool eventPool{};
+    MutexGuarded<std::queue<Message>> messageQueue{};
+    std::atomic_flag pendingMessage;
+    std::unique_ptr<std::jthread> mainMessageThread; // Uses the other members, so it must be the last one
+};
+
+///////////////////////////////////////////////////////////////////////////
+// Engine
 
 std::expected<std::unique_ptr<Engine>, std::string> Engine::CreateAndRun(const EngineArgs& args)
 {
     return std::make_unique<Engine>(args);
 }
 
-Engine::Engine(const EngineArgs& args) : logger{args.logger}
+Engine::Engine(const EngineArgs& args) : impl{std::make_unique<Impl>(args)} {}
+
+Engine::~Engine() = default;
+
+void Engine::PushMessage(Message message)
+{
+    impl->PushMessage(std::move(message));
+}
+
+///////////////////////////////////////////////////////////////////////////
+// Engine::Impl
+
+Engine::Impl::Impl(const EngineArgs& args) : logger{args.logger}
 {
     logger.Info("Engine created");
     this->mainMessageThread = std::make_unique<std::jthread>([&](std::stop_token stopToken) -> void
@@ -26,7 +63,7 @@ Engine::Engine(const EngineArgs& args) : logger{args.logger}
     });
 }
 
-Engine::~Engine()
+Engine::Impl::~Impl()
 {
     PushMessage(tagl::commands::Shutdown{});
     mainMessageThread->join();
@@ -34,7 +71,7 @@ Engine::~Engine()
     logger.Info("Engine destroyed");
 }
 
-void Engine::PushMessage(Message message)
+void Engine::Impl::PushMessage(Message message)
 {
     messageQueue([&](std::queue<Message>& queue)
     {
@@ -44,7 +81,7 @@ void Engine::PushMessage(Message message)
     pendingMessage.notify_one();
 }
 
-void Engine::PopAndHandleMessage()
+void Engine::Impl::PopAndHandleMessage()
 {
     const auto message = messageQueue([&](std::queue<Message>& queue) -> Message
     {
