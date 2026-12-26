@@ -1,11 +1,16 @@
 #pragma once
 
 #include <algorithm>
+#include <memory>
 #include <ranges>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "Utils.hpp"
+#include "FormatUtils.hpp"
 
 namespace tagl
 {
@@ -13,7 +18,8 @@ namespace tagl
     template<class T, std::size_t PageSz>
     class PagedArray
     {
-        static_assert(std::is_same_v<T, std::remove_cvref_t<T>>, "Invalid PagedArray type");
+        static_assert(std::is_same_v<T, std::decay_t<T>>);
+        static_assert(PageSz <= (1024u * 64u) / sizeof(T));
 
 #ifdef ENFORCE_PAGED_ARRAY_PAGE_SIZE_CONSTRAINT
         static_assert(_detail::IsPowerOfTwo(PageSz), "PagedArray page size should be a power of 2");
@@ -24,55 +30,64 @@ namespace tagl
 
         class Page
         {
+            std::size_t freeSlots = PageSz;
+            T* data; // Uninitialized storage for PageSz items
+
         public:
-            Page()
+            Page() : data{ std::allocator<T>{}.allocate(PageSz) } {}
+
+            ~Page()
             {
-                data.reserve(PageSz);
+                if (data)
+                {
+                    Recycle();
+                    std::allocator<T>{}.deallocate(data, PageSz);
+                }
             }
 
-            bool Empty() const
+            Page(Page&& src) noexcept : freeSlots{ std::exchange(src.freeSlots, 0) }
+                                      , data{ std::exchange(src.data, nullptr) }
             {
-                return data.empty();
             }
 
-            std::size_t Size() const
+            Page& operator=(Page&& src) noexcept
             {
-                return data.size();
+                std::swap(freeSlots, src.freeSlots);
+                std::swap(data, src.data);
+                return *this;
             }
+
+            bool Empty() const { return PageSz == freeSlots; }
+
+            std::size_t Size() const { return PageSz - freeSlots; }
             
-            bool CanStore(const std::size_t n)
-            {
-                return Size() < PageSz && n <= (PageSz - Size());
-            }
+            bool CanStore(std::size_t n) { return n <= freeSlots; }
 
             // Destroy all stored objects, but keep the allocated memory
             void Recycle()
             {
-                data.clear();
+                auto ptr = data + Size();
+                for (auto n = Size(); n --> 0;)
+                    (--ptr)->~T();
+                freeSlots = PageSz;
             }
 
             Ref At(const auto idx)
             {
-                ASSERT(
-                    _detail::ValidIndexZB(idx, data),
-                    F_("Item index {} is out of range, data size: {}", idx, data.size())
-                );
-                return data.at(static_cast<std::size_t>(idx));
+                if (std::cmp_less(idx, 0) || std::cmp_greater_equal(idx, Size())) [[unlikely]]
+                    throw std::runtime_error(F_("Item index {} is out of range, data size: {}", idx, Size()));
+                return data[idx];
             }
 
-            ConstRef At(const auto idx) const
-            {
-                return const_cast<Page*>(this)->At(idx);
-            }
+            ConstRef At(auto idx) const { return const_cast<Page*>(this)->At(idx); }
 
             Ref EmplaceUnsafe(auto&&... args)
             {
                 ASSERT(CanStore(1), "PagedArray page is already full");
-                return data.emplace_back(std::forward<decltype(args)>(args)...);
+                auto ptr = std::construct_at(data + Size(), std::forward<decltype(args)>(args)...);
+                --freeSlots;
+                return *ptr;
             }
-
-        private:
-            std::vector<T> data;
         };
 
         Page& NthPage(const std::size_t idx)
