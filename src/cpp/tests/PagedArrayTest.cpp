@@ -226,6 +226,21 @@ TEST_CASE("PagedArray::At provides access to items", "[PagedArray]")
     }
 }
 
+TEST_CASE("PagedArray::PageItems provides access to pages", "[PagedArray]")
+{
+    IntArray arr;
+    REQUIRE_THROWS(arr.PageItems(0));
+
+    for (int i = 0; i < static_cast<int>(PageSize) + 1; ++i)
+        arr.Emplace(i);
+
+    REQUIRE(arr.PageItems(0).size() == PageSize);
+    REQUIRE(arr.PageItems(1).size() == 1);
+    REQUIRE(arr.PageItems(0).data() == &arr.At(0));
+    REQUIRE(arr.PageItems(1).front() == static_cast<int>(PageSize));
+    REQUIRE_THROWS(arr.PageItems(2));
+}
+
 TEST_CASE("PagedArray never relocates items when growing", "[PagedArray]")
 {
     Tracked::ResetCounters();

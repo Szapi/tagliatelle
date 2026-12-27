@@ -9,6 +9,13 @@
 
 static_assert(tagl::EventDefinition< TAGLIATELLE_EVENT_CLASS >);
 
+consteval auto UnqualifiedName(const std::meta::info x) -> std::string_view
+{
+    std::string_view name = std::meta::display_string_of(x);
+    name.remove_prefix(name.rfind(':') + 1u);
+    return name;
+}
+
 template<class... Attr>
 consteval auto DefineEncodedEvent() -> std::string_view
 {
@@ -34,13 +41,7 @@ consteval auto DefineEncodedEvent() -> std::string_view
     );
     const std::size_t longestType = r::max(types | v::transform(&std::string_view::size));
                                        
-    auto unqualName = [](m::info x) -> std::string_view
-    {
-        std::string_view name = m::display_string_of(x);
-        name.remove_prefix(name.rfind(':') + 1u);
-        return name;
-    };
-    auto names = v::concat(v::single("0_tagl_metadata"sv), attributes | v::transform(unqualName));
+    auto names = v::concat(v::single("0_tagl_metadata"sv), attributes | v::transform(UnqualifiedName));
     
     std::string declarations;
     for (auto [type, name] : v::zip(types, names))
@@ -50,6 +51,16 @@ consteval auto DefineEncodedEvent() -> std::string_view
         declarations.append(4, ' ').append(line);
     }
     return std::define_static_string("typedef struct {\n" + declarations + "} tagl_encoded_event_t;");
+}
+
+// The position of each attribute in the event class
+template<class... Attr>
+consteval auto DefineAttributeEnum() -> std::string_view
+{
+    std::string enumerators;
+    for (const auto attr : {^^Attr...})
+        enumerators.append("    tagl_attribute_").append(UnqualifiedName(attr)).append(",\n");
+    return std::define_static_string("typedef enum {\n" + enumerators + "    tagl_attribute_count\n} tagl_attribute;");
 }
 
 //--------------------------------------------------------------------
@@ -65,6 +76,8 @@ extern "C" {{
 
 {}
 
+{}
+
 #ifdef __cplusplus
 }} // extern "C"
 #endif
@@ -72,5 +85,9 @@ extern "C" {{
 #endif)";
 
 int main() {
-    std::cout << std::format(headerTpl, DefineEncodedEvent<TAGLIATELLE_EVENT_CLASS>());
+    std::cout << std::format(
+        headerTpl,
+        DefineAttributeEnum<TAGLIATELLE_EVENT_CLASS>(),
+        DefineEncodedEvent<TAGLIATELLE_EVENT_CLASS>()
+    );
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include <deque>
 #include <string>
 #include <string_view>
 
@@ -43,7 +43,7 @@ namespace tagl
         [[nodiscard]] StorageInterface GetInterface() { return {*this}; }
 
     private:
-        std::vector<std::string> storage;
+        std::deque<std::string> storage; // Never moves the strings, so views of short (SSO) strings remain valid, too
     };
     
 } // namespace tagl

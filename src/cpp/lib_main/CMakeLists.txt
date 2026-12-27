@@ -2,7 +2,8 @@
 ##
 ## Builds lib_main specialized on one event class, as a single library:
 ## static by default, or shared (DLL) if SHARED is given.
-## Clients of the library only see the headers in lib_main/include.
+## Clients of the library only see the headers in lib_main/include, and the generated
+## ReflectedApiTypes.h that contains the C API types of the event class.
 ##
 ## Usage:
 ##   setup_lib_main(
@@ -84,10 +85,10 @@ function(setup_lib_main)
     target_include_directories(${lib_target}
         PUBLIC
             $<BUILD_INTERFACE:${public_include_dir}>
+            $<BUILD_INTERFACE:${generated_header_dir}>
             $<INSTALL_INTERFACE:include>
         PRIVATE
             ${lib_main_src_dir}
-            ${generated_header_dir}
     )
 
     target_compile_definitions(${lib_target} PRIVATE TAGLIATELLE_EVENT_CLASS_HEADER="${ARG_EVENT_CLASS_HEADER}")

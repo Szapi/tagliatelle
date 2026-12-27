@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <memory>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -81,6 +82,8 @@ namespace tagl
 
             ConstRef At(auto idx) const { return const_cast<Page*>(this)->At(idx); }
 
+            std::span<const T> Items() const { return { data, Size() }; }
+
             Ref EmplaceUnsafe(auto&&... args)
             {
                 ASSERT(CanStore(1), "PagedArray page is already full");
@@ -120,6 +123,12 @@ namespace tagl
         [[nodiscard]] ConstRef At(const auto idxUntyped) const
         {
             return const_cast<PagedArray*>(this)->At(idxUntyped);
+        }
+
+        // The items stored in one page. Page N starts with the item at index N * PageSz.
+        [[nodiscard]] std::span<const T> PageItems(const std::size_t pageIdx) const
+        {
+            return NthPage(pageIdx).Items();
         }
 
         void Clear()

@@ -17,17 +17,46 @@ namespace tagl
     // TODO: Make these descriptions more precise...
     // Summary: The Codec<T> classes encode the different parts (attributes) of the event as POD
     //          (trivial) types for efficient storage and filtering.
-    // Contract: Decoding events (for the UI or filtering) can be done without mutex locking,
-    //           even while the codec is being used for encoding newly acquired events.
+    // Contract: Newly acquired events are encoded through an Expander, which does not disturb
+    //           decoding (for the UI or filtering), so it needs no locking.
+    //           There can be only one Expander at a time.
+    // Contract: Merge() makes the results of the Expander available for decoding. It needs an exclusive
+    //           lock, and decoding a dynamic enum needs a shared one. Other codecs can be decoded without locking.
     // Contract: UI receives decoded events as a set of string_view's, in a zero-copy fashion,
     //           which must remain valid until program end or a full clear.
     template<class> class Codec {};
+
+    // Expander of the codecs that can encode without disturbing decoding.
+    // It uses the codec directly, so there is nothing to merge.
+    template<class CodecT>
+    class DirectExpander
+    {
+    public:
+        DirectExpander(CodecT& codec) : codec{&codec} {}
+        MOVE_ONLY(DirectExpander);
+
+        [[nodiscard]] auto Encode(const auto& value) { return codec->Encode(value); }
+
+    private:
+        CodecT* codec;
+    };
+
+    template<class CodecT>
+    class DirectlyExpandable
+    {
+    public:
+        using Expander = DirectExpander<CodecT>;
+
+        [[nodiscard]] Expander GetExpander() { return {static_cast<CodecT&>(*this)}; }
+
+        void Merge(Expander&&) {}
+    };
 
 ///////////////////////////////////////////////////////////////////////////
 // TextAttribute
 
     template<class T> requires TextAttribute<T>
-    class Codec<T>
+    class Codec<T> : public DirectlyExpandable<Codec<T>>
     {
     public:
         using EncodedType = tagl_string_view;
@@ -56,7 +85,7 @@ namespace tagl
 // StaticEnumAttribute
     
     template<class T> requires StaticEnumAttribute<T>
-    class Codec<T>
+    class Codec<T> : public DirectlyExpandable<Codec<T>>
     {
     public:
         using EncodedType = uint64_t;
@@ -89,7 +118,7 @@ namespace tagl
     using TimestampType = std::chrono::system_clock::time_point;
 
     template<class T> requires TimestampAttribute<T>
-    class Codec<T>
+    class Codec<T> : public DirectlyExpandable<Codec<T>>
     {
         static_assert(std::is_same_v<TimestampType::rep, int64_t>);
     public:
@@ -112,22 +141,40 @@ namespace tagl
     template<class T> requires DynamicEnumAttribute<T>
     class Codec<T>
     {
+        using TextStorageT = std::conditional_t<
+            T::LongTextHandling == LongTextHandlingStrategy::Keep,
+            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
+            TruncatingTextStorage<T::MaxLength, T::PageSize>
+        >;
+
+        using Dictionary = WordDictionary<uint64_t, typename TextStorageT::StorageInterface>;
+
     public:
         using EncodedType = uint64_t;
 
-        [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
+        class Expander
         {
-            if constexpr (T::LongTextHandling == LongTextHandlingStrategy::Truncate)
+            friend class Codec;
+        public:
+            Expander(Codec& codec) : words{codec.dictionary.GetExpander()} {}
+            MOVE_ONLY(Expander);
+
+            [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
             {
-                if (str.length() > T::MaxLength)
-                {
-                    return Encode(
-                        std::string_view{str.data(), T::MaxLength}
-                    );
-                }
+                return words.Encode(ApplyMaxLength(str));
             }
 
-            return dictionary.Encode(str);
+        private:
+            typename Dictionary::Expander words;
+        };
+
+        [[nodiscard]] Expander GetExpander() { return {*this}; }
+
+        void Merge(Expander&& expander) { dictionary.Merge(std::move(expander.words)); }
+
+        [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
+        {
+            return dictionary.Encode(ApplyMaxLength(str));
         }
 
         [[nodiscard]] auto Decode(const EncodedType n) const -> std::string_view
@@ -136,21 +183,23 @@ namespace tagl
         }
     
     private:
-        using TextStorageT = std::conditional_t<
-            T::LongTextHandling == LongTextHandlingStrategy::Keep,
-            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
-            TruncatingTextStorage<T::MaxLength, T::PageSize>
-        >;
+        [[nodiscard]] static constexpr auto ApplyMaxLength(const std::string_view str) -> std::string_view
+        {
+            if constexpr (T::LongTextHandling == LongTextHandlingStrategy::Truncate)
+                return str.substr(0, T::MaxLength);
+            else
+                return str;
+        }
 
         TextStorageT textStorage;
-        WordDictionary<EncodedType, decltype(textStorage.GetInterface())> dictionary{ textStorage.GetInterface() };
+        Dictionary   dictionary{ textStorage.GetInterface() };
     };
     
 ///////////////////////////////////////////////////////////////////////////
 // NumberAttribute
 
     template<class T> requires NumberAttribute<T>
-    class Codec<T>
+    class Codec<T> : public DirectlyExpandable<Codec<T>>
     {
     public:
         using RawType     = typename T::Representation;
