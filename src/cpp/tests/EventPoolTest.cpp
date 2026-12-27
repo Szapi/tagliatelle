@@ -19,7 +19,7 @@ namespace
     using namespace tagl::test_event_class;
     using tagl::EventBatchSize;
     using tagl::ParseAttribute;
-    using Pool   = tagl::ConfiguredEventPool;
+    using Pool   = tagl::EventPool;
     using Fields = std::array<std::string_view, tagl_attribute_count>;
 
     Fields ValidFields()

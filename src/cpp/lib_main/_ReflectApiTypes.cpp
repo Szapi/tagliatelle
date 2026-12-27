@@ -7,8 +7,6 @@
 #include <iostream>
 #include <ranges>
 
-static_assert(tagl::EventDefinition< TAGLIATELLE_EVENT_CLASS >);
-
 consteval auto UnqualifiedName(const std::meta::info x) -> std::string_view
 {
     std::string_view name = std::meta::display_string_of(x);
@@ -17,7 +15,7 @@ consteval auto UnqualifiedName(const std::meta::info x) -> std::string_view
 }
 
 template<class... Attr>
-consteval auto DefineEncodedEvent() -> std::string_view
+consteval auto DefineEncodedEvent(tagl::EventClass<Attr...>) -> std::string_view
 {
     namespace r = std::ranges;
     namespace v = std::views;
@@ -55,7 +53,7 @@ consteval auto DefineEncodedEvent() -> std::string_view
 
 // The position of each attribute in the event class
 template<class... Attr>
-consteval auto DefineAttributeEnum() -> std::string_view
+consteval auto DefineAttributeEnum(tagl::EventClass<Attr...>) -> std::string_view
 {
     std::string enumerators;
     for (const auto attr : {^^Attr...})
@@ -87,7 +85,7 @@ extern "C" {{
 int main() {
     std::cout << std::format(
         headerTpl,
-        DefineAttributeEnum<TAGLIATELLE_EVENT_CLASS>(),
-        DefineEncodedEvent<TAGLIATELLE_EVENT_CLASS>()
+        DefineAttributeEnum(tagl::ConfiguredEventClass{}),
+        DefineEncodedEvent(tagl::ConfiguredEventClass{})
     );
 }

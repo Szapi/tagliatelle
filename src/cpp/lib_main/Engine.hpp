@@ -72,7 +72,7 @@ namespace tagl
     private:
         logging::Endpoint& logger;
         const std::function<void(const Publication&)> onPublish;
-        ConfiguredEventPool eventPool{};
+        EventPool eventPool{};
         MutexGuarded<std::queue<Message>> messageQueue{};
         std::atomic_flag pendingMessage;
         std::unique_ptr<std::jthread> mainMessageThread; // Uses the other members, so it must be the last one

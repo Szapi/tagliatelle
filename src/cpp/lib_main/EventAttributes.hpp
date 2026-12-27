@@ -209,4 +209,8 @@ namespace tagl
         requires _detail::UnambiguousTiebrakers<Attributes...>();
     };
 
+    // Holds the attributes of an event class, so that they can be referred to as a single type
+    template<class...Attributes>
+    struct EventClass {};
+
 } // namespace tagl
