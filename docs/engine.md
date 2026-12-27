@@ -13,7 +13,7 @@ The primary goals of the Engine are:
 
 ## Event Encoding and Storage
 
-The Engine stores events in an encoded, column-oriented form derived directly from the **event class definition**.  
+The Engine stores events as a collection of encoded structs, whose layout is derived directly from the **event class definition**.  
 Each attribute type has a well-defined storage and encoding strategy.
 
 ---

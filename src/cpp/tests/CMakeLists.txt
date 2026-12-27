@@ -9,13 +9,14 @@ add_executable(tests
     AutoVectorTest.cpp
     EngineTest.cpp
     EventPoolTest.cpp
+    IcuTest.cpp
     PagedArrayTest.cpp
     StableTextBufferTest.cpp
     TrivialTextStorageTest.cpp
     UtilsTest.cpp
     WordDictionaryTest.cpp
 )
-target_link_libraries(tests PRIVATE Catch2::Catch2WithMain ${TESTS_LIB_TARGET})
+target_link_libraries(tests PRIVATE Catch2::Catch2WithMain ICU::uc ${TESTS_LIB_TARGET})
 
 # Unlike clients, the tests need access to the internals of lib_main
 target_include_directories(tests PUBLIC ../lib_main)

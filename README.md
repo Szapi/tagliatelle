@@ -91,6 +91,8 @@ If you have already cloned it without them, run this in the repository:
 git submodule update --init
 ```
 
+[ICU](https://github.com/unicode-org/icu) is not a submodule: CMake downloads its source (27 MB) when the C++ backend is first configured.
+
 ---
 
 ## Project Status

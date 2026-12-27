@@ -90,6 +90,7 @@ function(setup_lib_main)
     )
 
     target_compile_definitions(${lib_target} PRIVATE TAGLIATELLE_EVENT_CLASS_HEADER="${ARG_EVENT_CLASS_HEADER}")
+    target_link_libraries(${lib_target} PRIVATE ICU::uc)
     add_dependencies(${lib_target} ${headers_target})
 
     if(DEFINED ARG_OUTPUT_TARGET)

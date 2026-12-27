@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.25) # For C++26
 project(Tagliatelle VERSION 1.0.0 LANGUAGES CXX)
 
 # Set C++ standard
@@ -26,6 +26,7 @@ set(lib_main_src_dir ${CMAKE_CURRENT_LIST_DIR}/lib_main)
 
 # Add subdirectories
 add_subdirectory(extern/Catch2)
+add_subdirectory(extern/icu)
 add_subdirectory(lib_main)
 add_subdirectory(console_engine)
 add_subdirectory(tests)
