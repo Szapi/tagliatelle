@@ -46,7 +46,7 @@ A Flutter desktop UI responsible for:
 - navigating events along a timeline
 - keeping the user’s temporal context stable while exploring data
 
-The UI and backend communicate through a C-compatible API as well as **ProtoBuf** messages.
+The UI and backend communicate through a C-compatible API. Events are passed to the UI in their encoded form, without copying, and the UI decodes them through the same API.
 
 ---
 

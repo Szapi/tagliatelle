@@ -5,7 +5,7 @@ The application is split into two main parts:
 - a **C++ backend**, responsible for data handling and computation
 - a **Flutter UI**, responsible for visualization and user interaction
 
-The two communicate through a **C-compatible API**, with data exchanged using **Protocol Buffers** and zero-copy views where possible.
+The two communicate through a **C-compatible API**. Events are passed to the UI as **zero-copy views** of their encoded form, which the UI decodes through the same API.
 
 ---
 
@@ -60,10 +60,11 @@ This publish-based model allows the system to support both batch-based workflows
 ### Data Exchange
 
 - Backend → UI:
-  - zero-copy views (e.g. string views, spans) where possible through C-API
-  - serialized batches of visualization data when ownership transfer is required
+  - a callback notifies the UI about new data, without passing the events themselves
+  - the UI requests the events that it needs in batches, as zero-copy views of the encoded events
+  - the UI decodes the attributes of the events through the C-API (e.g. enum IDs to text)
 
 - UI → Backend:
-  - Protocol Buffer messages for commands, filtering rules, and other parameters
+  - C-API calls for commands, filtering rules, and other parameters
 
 This design keeps data transfer efficient and minimal while maintaining a clear ownership boundary between layers.
