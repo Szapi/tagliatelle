@@ -54,7 +54,7 @@ namespace tagl
         EventPool() = default;
         IMMOVABLE(EventPool);
 
-        // The text of each attribute, indexed by tagl_attribute
+        // The text of each attribute in valid UTF-8, indexed by tagl_attribute
         using Fields = std::span<const std::string_view, tagl_attribute_count>;
 
         // Encodes new events without disturbing the readers of the pool.
@@ -90,7 +90,7 @@ namespace tagl
         [[nodiscard]] EventBatch GetBatch(std::size_t batchIndex) const;
 
         // Returns the text of a static or dynamic enum attribute
-        [[nodiscard]] std::string_view DecodeEnum(std::size_t attribute, std::uint64_t encoded) const;
+        [[nodiscard]] std::u16string_view DecodeEnum(std::size_t attribute, std::uint64_t encoded) const;
 
         [[nodiscard]] SourceToken RegisterEventSource(std::string_view info, EventParser parser);
 

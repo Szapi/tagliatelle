@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "FormatUtils.hpp"
+#include "Unicode.hpp"
 #include "Utils.hpp"
 
 namespace tagl
@@ -68,7 +69,7 @@ EventBatch Engine::GetBatch(const std::size_t batchIndex) const
     return eventPool.GetBatch(batchIndex);
 }
 
-std::string_view Engine::DecodeEnum(const tagl_attribute attribute, const std::uint64_t encoded) const
+std::u16string_view Engine::DecodeEnum(const tagl_attribute attribute, const std::uint64_t encoded) const
 {
     return eventPool.DecodeEnum(attribute, encoded);
 }
@@ -129,10 +130,14 @@ void Engine::ImportFile(const SourceToken& source, const std::string& path)
     if (!file)
         throw std::runtime_error("Cannot open the file");
 
-    std::size_t lineNumber       = 0;
-    std::size_t importedLines    = 0;
-    std::size_t skippedLines     = 0;
-    std::size_t firstSkippedLine = 0;
+    std::size_t lineNumber        = 0;
+    std::size_t importedLines     = 0;
+    std::size_t skippedLines      = 0;
+    std::size_t firstSkippedLine  = 0;
+    std::size_t repairedLines     = 0;
+    std::size_t firstRepairedLine = 0;
+
+    std::array<std::string, tagl_attribute_count> repairedFields; // Only to reuse their memory
 
     auto expander = eventPool.GetExpander();
     for (std::string line; std::getline(file, line);)
@@ -156,6 +161,10 @@ void Engine::ImportFile(const SourceToken& source, const std::string& path)
             break;
         }
 
+        bool repaired = false;
+        for (std::size_t i = 0; accepted && i < fields.size(); ++i)
+            repaired |= ReplaceInvalidUtf8(fields[i], repairedFields[i]);
+
         if (!accepted || !expander.Add(source, fields))
         {
             if (++skippedLines == 1)
@@ -164,6 +173,8 @@ void Engine::ImportFile(const SourceToken& source, const std::string& path)
         }
 
         ++importedLines;
+        if (repaired && ++repairedLines == 1)
+            firstRepairedLine = lineNumber;
         if (expander.Size() >= MergeThreshold)
         {
             eventPool.Merge(std::move(expander));
@@ -176,6 +187,8 @@ void Engine::ImportFile(const SourceToken& source, const std::string& path)
         logger.Error(F_("Failed to read '{}' after line {}", path, lineNumber));
     if (skippedLines != 0)
         logger.Warning(F_("Skipped {} invalid lines of '{}', the first one is line {}", skippedLines, path, firstSkippedLine));
+    if (repairedLines != 0)
+        logger.Warning(F_("Replaced invalid UTF-8 in {} lines of '{}', the first one is line {}", repairedLines, path, firstRepairedLine));
     logger.Info(F_("Imported {} events from '{}'", importedLines, path));
 }
 

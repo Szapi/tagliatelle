@@ -6,15 +6,19 @@
 namespace tagl
 {
 
-    template<std::size_t Threshold, std::size_t PageSize> requires (Threshold <= PageSize)
+    // Collects short strings in pages, and stores longer ones separately.
+    // Both sizes are in bytes.
+    template<std::size_t Threshold, std::size_t PageSize, class Char = char> requires (Threshold <= PageSize)
     class SizeSensitiveTextStorage
     {
     public:
+        using View = std::basic_string_view<Char>;
+
         SizeSensitiveTextStorage() = default;
         
-        [[nodiscard]] auto Store(const auto& str) -> std::string_view
+        [[nodiscard]] auto Store(const View str) -> View
         {
-            return str.length() > Threshold ? longStorage.Store(str) : shortStorage.Store(str);
+            return str.size() * sizeof(Char) > Threshold ? longStorage.Store(str) : shortStorage.Store(str);
         }
 
         // Basically a delegate
@@ -24,7 +28,7 @@ namespace tagl
             StorageInterface(SizeSensitiveTextStorage& impl) : impl {&impl} {}
             COPYABLE(StorageInterface);
 
-            [[nodiscard]] auto Store(const auto& str) -> std::string_view
+            [[nodiscard]] auto Store(const View str) -> View
             {
                 return impl->Store(str);
             }
@@ -33,13 +37,13 @@ namespace tagl
             SizeSensitiveTextStorage* impl;
         };
 
-        static_assert(concepts::StableTextStorageInterface<StorageInterface>);
+        static_assert(concepts::StableTextStorageInterface<StorageInterface, Char>);
         
         [[nodiscard]] StorageInterface GetInterface() { return {*this}; }
 
     private:
-        StableTextBuffer<PageSize> shortStorage;
-        TrivialTextStorage longStorage;
+        StableTextBuffer<PageSize, Char> shortStorage;
+        BasicTrivialTextStorage<Char> longStorage;
     };
     
 } // namespace tagl

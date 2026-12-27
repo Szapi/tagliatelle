@@ -3,7 +3,7 @@
 2026-12-27 08:00:01 | Verbose | build-server-02 | linker.exe | 871 | 1 | Waiting for input
 2026-12-27 08:00:01.500 | Call | build-server-02 | linker.exe | 871 | 3 | OpenFile(main.obj)
 2026-12-27 08:00:02.000000001 | Warning | build-server-01 | compiler.exe | 4120 | 2 | Unused variable: árvíztűrő
-2026-12-27 08:00:02.750 | Error | a-host-name-that-is-longer-than-32-characters | linker.exe | 990 | 7 | Unresolved symbol
+2026-12-27 08:00:02.750 | Error | a-host-name-that-is-longer-than-128-characters-so-it-does-not-share-a-page-with-the-short-ones-but-is-stored-separately-and-is-never-truncated.example.com | linker.exe | 990 | 7 | Unresolved symbol
 2026-12-27 08:00:03 | Notice | build-server-02 | linker.exe | 871 | 1 | This severity is not in the event class
 this line is not an event
 2026-12-27 08:00:04 | Info | build-server-01 | compiler.exe | not-a-number | 1 | Invalid process ID

@@ -60,6 +60,7 @@ function(setup_lib_main)
         ${lib_main_src_dir}/EventPool.cpp
         ${lib_main_src_dir}/StaticAssertions.cpp
         ${lib_main_src_dir}/tagliatelle_api.cpp
+        ${lib_main_src_dir}/Unicode.cpp
     )
 
     if(ARG_SHARED)

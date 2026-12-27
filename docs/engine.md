@@ -20,7 +20,7 @@ Each attribute type has a well-defined storage and encoding strategy.
 
 ### Timestamp
 
-- Represented as a single `uint64_t`
+- Represented as a single `int64_t`
 - Based on `std::chrono::system_clock::time_point`’s underlying representation
 - Serves as the primary ordering key for all events
 
@@ -70,6 +70,14 @@ Text fields represent free-form Unicode text (e.g. log messages).
 - Stored internally as UTF-16 only
 - UTF-8 is **not** retained for text fields, as it would be redundant for UI usage
 
+#### Size Limit
+
+Most texts are expected to be short, so they are collected in pages, where they take no more memory than necessary.  
+The event class defines the size of the pages, and the maximum size of the texts that are stored in them (see [Attribute Parameters](event-class.md#attribute-parameters)).
+
+Texts above the limit are either stored separately, or truncated, depending on the event class.  
+The same applies to dynamic enums.
+
 #### Case-Insensitive Search Support
 
 To support efficient case-insensitive searching and filtering, the Engine maintains an additional text buffer containing lowercase versions of text fields.
@@ -80,6 +88,12 @@ This buffer may be:
 - created on demand when a search operation is first requested
 
 The exact strategy is an implementation detail.
+
+---
+
+### Invalid Input
+
+Input is expected to be UTF-8. Invalid sequences are replaced by U+FFFD (the replacement character), and the number of affected lines is logged.
 
 ---
 

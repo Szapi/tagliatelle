@@ -1,14 +1,19 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "EventAttributes.hpp"
 #include "StableTextBuffer.hpp"
-#include "TrivialTextStorage.hpp"
 #include "SizeSensitiveTextStorage.hpp"
-#include "TruncatingTextStorage.hpp"
+#include "Unicode.hpp"
 #include "WordDictionary.hpp"
 
 namespace tagl
@@ -24,6 +29,7 @@ namespace tagl
     //           lock, and decoding a dynamic enum needs a shared one. Other codecs can be decoded without locking.
     // Contract: UI receives decoded events as a set of string_view's, in a zero-copy fashion,
     //           which must remain valid until program end or a full clear.
+    // Contract: Texts are encoded from valid UTF-8, and decoded to UTF-16.
     template<class> class Codec {};
 
     // Expander of the codecs that can encode without disturbing decoding.
@@ -52,6 +58,49 @@ namespace tagl
         void Merge(Expander&&) {}
     };
 
+    // Stores the texts of an attribute as UTF-16, and applies its size limit.
+    // Stable text buffers allow storing new texts while others are being read.
+    template<HasTextStorageParameters T>
+    class Utf16TextStorage
+    {
+        inline static constexpr bool CanTruncate = T::LongTextHandling == LongTextHandlingStrategy::Truncate;
+
+    public:
+        [[nodiscard]] auto Store(const std::string_view utf8) -> std::u16string_view
+        {
+            return storage.Store(Convert(utf8));
+        }
+
+        // Returns the part of the text that Store() would keep
+        [[nodiscard]] auto ApplyLimit(const std::string_view utf8) -> std::string_view
+        {
+            // UTF-16 never needs more code units than UTF-8
+            if (!CanTruncate || utf8.size() * sizeof(char16_t) <= T::MaxBytes)
+                return utf8;
+
+            return utf8.substr(0, Utf8Size(Convert(utf8)));
+        }
+
+    private:
+        [[nodiscard]] auto Convert(const std::string_view utf8) -> std::u16string_view
+        {
+            const auto text = ConvertToUtf16(utf8, buffer);
+            if constexpr (CanTruncate)
+                return truncator.Truncate(text, T::MaxBytes);
+            else
+                return text;
+        }
+
+        std::conditional_t<
+            CanTruncate,
+            StableTextBuffer<T::PageSize, char16_t>,
+            SizeSensitiveTextStorage<T::MaxBytes, T::PageSize, char16_t>
+        > storage;
+
+        std::conditional_t<CanTruncate, GraphemeTruncator, std::monostate> truncator;
+        std::u16string buffer; // Only to reuse its memory
+    };
+
 ///////////////////////////////////////////////////////////////////////////
 // TextAttribute
 
@@ -59,26 +108,21 @@ namespace tagl
     class Codec<T> : public DirectlyExpandable<Codec<T>>
     {
     public:
-        using EncodedType = tagl_string_view;
+        using EncodedType = tagl_utf16_string_view;
 
-        [[nodiscard]] auto Encode(const auto& str) -> EncodedType
+        [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
         {
-            std::string_view cpp_view = storage.Store(str);
-            return tagl_string_view{ .str = cpp_view.data(), .len = cpp_view.length() };
+            const auto stored = texts.Store(str);
+            return { .str = stored.data(), .len = stored.length() };
         }
 
-        [[nodiscard]] auto Decode(const EncodedType e) const -> std::string_view
+        [[nodiscard]] auto Decode(const EncodedType e) const -> std::u16string_view
         {
-            return std::string_view{ e.str, e.len };
+            return { e.str, e.len };
         }
 
     private:
-        // Stable text buffers allow simultaneous encoding/decoding
-        std::conditional_t<
-            T::LongTextHandling == LongTextHandlingStrategy::Keep,
-            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
-            TruncatingTextStorage<T::MaxLength, T::PageSize>
-        > storage;
+        Utf16TextStorage<T> texts;
     };
     
 ///////////////////////////////////////////////////////////////////////////
@@ -90,7 +134,7 @@ namespace tagl
     public:
         using EncodedType = uint64_t;
 
-        // Technically a compile-time construct, so parallel encoding/decoding is safe.
+        // Changes nothing, so parallel encoding/decoding is safe.
         // Nice-to-have in the future: Perfect hashing (e.g. gperf)
         [[nodiscard]] constexpr auto Encode(const std::string_view str) -> EncodedType
         {
@@ -103,13 +147,25 @@ namespace tagl
             return T::Values.size();
         }
 
-        [[nodiscard]] constexpr auto Decode(const EncodedType n) const -> std::string_view
+        // The result is valid as long as the codec exists
+        [[nodiscard]] auto Decode(const EncodedType n) const -> std::u16string_view
         {
-            if (n >= T::Values.size()) [[unlikely]]
-                return "!INVALID ENUM!";
+            if (n >= texts.size()) [[unlikely]]
+                return u"!INVALID ENUM!";
 
-            return T::Values[n];
+            return texts[n];
         }
+
+    private:
+        using Texts = std::array<std::u16string, T::Values.size()>;
+
+        const Texts texts = []
+        {
+            Texts converted;
+            for (std::size_t i = 0; i < converted.size(); ++i)
+                (void)ConvertToUtf16(T::Values[i], converted[i]);
+            return converted;
+        }();
     };
     
 ///////////////////////////////////////////////////////////////////////////
@@ -141,58 +197,61 @@ namespace tagl
     template<class T> requires DynamicEnumAttribute<T>
     class Codec<T>
     {
-        using TextStorageT = std::conditional_t<
-            T::LongTextHandling == LongTextHandlingStrategy::Keep,
-            SizeSensitiveTextStorage<T::MaxLength, T::PageSize>,
-            TruncatingTextStorage<T::MaxLength, T::PageSize>
-        >;
-
-        using Dictionary = WordDictionary<uint64_t, typename TextStorageT::StorageInterface>;
+        using KeyStorage = SizeSensitiveTextStorage<T::MaxBytes, T::PageSize>;
+        using Dictionary = WordDictionary<uint64_t, typename KeyStorage::StorageInterface>;
 
     public:
         using EncodedType = uint64_t;
+
+        Codec() = default;
+        IMMOVABLE(Codec); // The dictionary refers to the storage of its keys
 
         class Expander
         {
             friend class Codec;
         public:
-            Expander(Codec& codec) : words{codec.dictionary.GetExpander()} {}
+            Expander(Codec& codec) : codec{&codec}, words{codec.dictionary.GetExpander()} {}
             MOVE_ONLY(Expander);
 
             [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
             {
-                return words.Encode(ApplyMaxLength(str));
+                const auto word    = codec->texts.ApplyLimit(str);
+                const auto encoded = words.Encode(word);
+                if (encoded == codec->decodeTable.size() + newTexts.size()) // The dictionary numbers new words consecutively
+                    newTexts.push_back(codec->texts.Store(word));
+                return encoded;
             }
 
         private:
-            typename Dictionary::Expander words;
+            Codec*                           codec;
+            typename Dictionary::Expander    words;
+            std::vector<std::u16string_view> newTexts;
         };
 
         [[nodiscard]] Expander GetExpander() { return {*this}; }
 
-        void Merge(Expander&& expander) { dictionary.Merge(std::move(expander.words)); }
-
-        [[nodiscard]] auto Encode(const std::string_view str) -> EncodedType
+        void Merge(Expander&& expander)
         {
-            return dictionary.Encode(ApplyMaxLength(str));
+            dictionary.Merge(std::move(expander.words));
+            decodeTable.append_range(expander.newTexts);
         }
 
-        [[nodiscard]] auto Decode(const EncodedType n) const -> std::string_view
+        [[nodiscard]] auto Decode(const EncodedType n) const -> std::u16string_view
         {
-            return dictionary.Decode(n);
+            if (n >= decodeTable.size()) [[unlikely]]
+                return u"!OUT OF RANGE!";
+
+            return decodeTable[n];
         }
     
     private:
-        [[nodiscard]] static constexpr auto ApplyMaxLength(const std::string_view str) -> std::string_view
-        {
-            if constexpr (T::LongTextHandling == LongTextHandlingStrategy::Truncate)
-                return str.substr(0, T::MaxLength);
-            else
-                return str;
-        }
+        // Words are looked up as UTF-8, because that is how new events arrive
+        KeyStorage keys;
+        Dictionary dictionary{ keys.GetInterface() };
 
-        TextStorageT textStorage;
-        Dictionary   dictionary{ textStorage.GetInterface() };
+        // Indexed by the encoded value, the first item is the empty string (just like in the dictionary)
+        Utf16TextStorage<T>              texts;
+        std::vector<std::u16string_view> decodeTable{std::u16string_view{}};
     };
     
 ///////////////////////////////////////////////////////////////////////////

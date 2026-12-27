@@ -119,9 +119,9 @@ EventBatch EventPool::GetBatch(const std::size_t batchIndex) const
     return { .generation = published.generation, .events = batch };
 }
 
-std::string_view EventPool::DecodeEnum(const std::size_t attribute, const std::uint64_t encoded) const
+std::u16string_view EventPool::DecodeEnum(const std::size_t attribute, const std::uint64_t encoded) const
 {
-    std::string_view text = "!NOT AN ENUM!";
+    std::u16string_view text = u"!NOT AN ENUM!";
     auto decodeWith = [&]<class Attr>(const Codec<Attr>& codec)
     {
         if constexpr (StaticEnumAttribute<Attr> || DynamicEnumAttribute<Attr>)

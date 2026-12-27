@@ -35,7 +35,7 @@ namespace
         return fields;
     }
 
-    std::string_view View(const tagl_string_view str) { return { str.str, str.len }; }
+    std::u16string_view View(const tagl_utf16_string_view str) { return { str.str, str.len }; }
 
     void AddEvents(Pool& pool, const tagl::SourceToken& source, const std::size_t count)
     {
@@ -94,12 +94,12 @@ TEST_CASE("EventPool encodes the attributes of an event", "[EventPool]")
     CHECK(event.m_Time == ParseAttribute<Time>("2026-12-27 08:00:00.5")->time_since_epoch().count());
     CHECK(event.m_Line == -12);
     CHECK(event.m_Ratio == 0.25);
-    CHECK(View(event.m_Text) == "hello");
-    CHECK(pool.DecodeEnum(tagl_attribute_Host, event.m_Host) == "pc");
-    CHECK(pool.DecodeEnum(tagl_attribute_Level, event.m_Level) == "High");
-    CHECK(pool.DecodeEnum(tagl_attribute_Tag, event.m_Tag) == "x");
-    CHECK(pool.DecodeEnum(tagl_attribute_Line, 0) == "!NOT AN ENUM!");
-    CHECK(pool.DecodeEnum(tagl_attribute_count, 0) == "!NOT AN ENUM!");
+    CHECK(View(event.m_Text) == u"hello");
+    CHECK(pool.DecodeEnum(tagl_attribute_Host, event.m_Host) == u"pc");
+    CHECK(pool.DecodeEnum(tagl_attribute_Level, event.m_Level) == u"High");
+    CHECK(pool.DecodeEnum(tagl_attribute_Tag, event.m_Tag) == u"x");
+    CHECK(pool.DecodeEnum(tagl_attribute_Line, 0) == u"!NOT AN ENUM!");
+    CHECK(pool.DecodeEnum(tagl_attribute_count, 0) == u"!NOT AN ENUM!");
 }
 
 TEST_CASE("EventPool applies the length limits of the event class", "[EventPool]")
@@ -121,10 +121,10 @@ TEST_CASE("EventPool applies the length limits of the event class", "[EventPool]
 
     const auto events = pool.GetBatch(0).events;
     REQUIRE(events.size() == 2);
-    CHECK(pool.DecodeEnum(tagl_attribute_Host, events[0].m_Host) == "comp");
+    CHECK(pool.DecodeEnum(tagl_attribute_Host, events[0].m_Host) == u"comp");
     CHECK(events[0].m_Host == events[1].m_Host);
-    CHECK(pool.DecodeEnum(tagl_attribute_Tag, events[0].m_Tag) == "longer than 2");
-    CHECK(View(events[0].m_Text) == "longer than 8 characters");
+    CHECK(pool.DecodeEnum(tagl_attribute_Tag, events[0].m_Tag) == u"longer than 2");
+    CHECK(View(events[0].m_Text) == u"longer than 8 characters");
 }
 
 TEST_CASE("EventPool hides events until they are published", "[EventPool]")
@@ -187,6 +187,6 @@ TEST_CASE("EventPool::Expander rejects invalid events entirely", "[EventPool]")
     REQUIRE(expander.Add(source, ValidFields()));
     pool.Merge(std::move(expander));
     CHECK(pool.Publish().eventCount == 1);
-    CHECK(pool.DecodeEnum(tagl_attribute_Host, pool.GetBatch(0).events[0].m_Host) == "pc");
-    CHECK(pool.DecodeEnum(tagl_attribute_Host, pool.GetBatch(0).events[0].m_Host + 1) == "!OUT OF RANGE!");
+    CHECK(pool.DecodeEnum(tagl_attribute_Host, pool.GetBatch(0).events[0].m_Host) == u"pc");
+    CHECK(pool.DecodeEnum(tagl_attribute_Host, pool.GetBatch(0).events[0].m_Host + 1) == u"!OUT OF RANGE!");
 }

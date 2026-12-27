@@ -60,7 +60,7 @@ namespace tagl
         [[nodiscard]] EventBatch GetBatch(std::size_t batchIndex) const;
 
         // Returns the text of a static or dynamic enum attribute, which remains valid as long as the Engine exists
-        [[nodiscard]] std::string_view DecodeEnum(tagl_attribute attribute, std::uint64_t encoded) const;
+        [[nodiscard]] std::u16string_view DecodeEnum(tagl_attribute attribute, std::uint64_t encoded) const;
 
     private:
         void PopAndHandleMessage();

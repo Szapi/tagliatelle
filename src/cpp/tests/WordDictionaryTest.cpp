@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "StableTextBuffer.hpp"
-#include "TruncatingTextStorage.hpp"
 #include "WordDictionary.hpp"
 
 using namespace std::string_view_literals;
@@ -532,11 +531,22 @@ TEST_CASE("WordDictionary stays consistent when a word cannot be stored", "[Word
 
 #ifdef ENABLE_DEBUG_MACROS
 
+// Stores only the first 4 characters
+class TruncatingStorage
+{
+public:
+    TruncatingStorage(Buffer& buf) : buf{&buf} {}
+    std::string_view Store(const std::string_view str) { return buf->Store(str.substr(0, 4)); }
+
+private:
+    Buffer* buf;
+};
+
 // The stored text is not checked without the debug macros
 TEST_CASE("WordDictionary::Encode rejects words changed by the storage", "[WordDictionary]")
 {
-    tagl::TruncatingTextStorage<4, 64> storage;
-    WordDictionary<unsigned int, decltype(storage.GetInterface())> dict{storage.GetInterface()};
+    Buffer buf;
+    WordDictionary<unsigned int, TruncatingStorage> dict{TruncatingStorage{buf}};
 
     REQUIRE_THROWS_AS(dict.Encode("abcdef"), std::runtime_error);
 

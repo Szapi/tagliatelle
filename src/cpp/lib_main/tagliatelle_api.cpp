@@ -33,8 +33,10 @@ namespace
     static_assert(std::to_underlying(Level::Error)   == tagl_log_error);
     static_assert(std::to_underlying(Level::Fatal)   == tagl_log_fatal);
 
-    tagl_string_view ToC  (const std::string_view str) { return { .str = str.data(), .len = str.size() }; }
-    std::string_view ToCpp(const tagl_string_view str) { return { str.str, str.len }; }
+    tagl_utf8_string_view ToC  (const std::string_view str) { return { .str = str.data(), .len = str.size() }; }
+    std::string_view ToCpp(const tagl_utf8_string_view str) { return { str.str, str.len }; }
+
+    tagl_utf16_string_view ToC(const std::u16string_view str) { return { .str = str.data(), .len = str.size() }; }
 
     tagl::logging::Endpoint MakeLogger(const tagl_engine_args& args)
     {
@@ -49,7 +51,7 @@ namespace
     {
         return [=](const std::string_view line, const std::span<std::string_view> fields)
         {
-            std::array<tagl_string_view, tagl_attribute_count> parsed{};
+            std::array<tagl_utf8_string_view, tagl_attribute_count> parsed{};
             if (!parser(userData, ToC(line), parsed.data()))
                 return false;
             std::ranges::transform(parsed, fields.begin(), ToCpp);
@@ -112,7 +114,7 @@ void tagl_engine_destroy(tagl_engine* const engine)
     delete engine;
 }
 
-bool tagl_register_event_source(tagl_engine* const engine, const tagl_string_view info,
+bool tagl_register_event_source(tagl_engine* const engine, const tagl_utf8_string_view info,
                                 const tagl_parse_callback parser, void* const user_data,
                                 uint64_t* const source_id)
 {
@@ -150,7 +152,7 @@ tagl_event_batch tagl_get_batch(const tagl_engine* const engine, const uint64_t 
     return { .generation = batch.generation, .events = batch.events.data(), .event_count = batch.events.size() };
 }
 
-tagl_string_view tagl_decode_enum(const tagl_engine* const engine, const tagl_attribute attribute, const uint64_t encoded)
+tagl_utf16_string_view tagl_decode_enum(const tagl_engine* const engine, const tagl_attribute attribute, const uint64_t encoded)
 {
     return ToC(engine->engine->DecodeEnum(attribute, encoded));
 }

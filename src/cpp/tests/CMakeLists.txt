@@ -6,6 +6,7 @@ setup_lib_main(
 
 add_executable(tests
     ApiTest.cpp
+    AttributeCodecTest.cpp
     AutoVectorTest.cpp
     EngineTest.cpp
     EventPoolTest.cpp
@@ -13,6 +14,7 @@ add_executable(tests
     PagedArrayTest.cpp
     StableTextBufferTest.cpp
     TrivialTextStorageTest.cpp
+    UnicodeTest.cpp
     UtilsTest.cpp
     WordDictionaryTest.cpp
 )

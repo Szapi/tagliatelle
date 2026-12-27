@@ -4,7 +4,8 @@
 /*
  * The C API is the only public interface of the library.
  *
- * - All strings are UTF-8. String views are not null-terminated.
+ * - The texts of events are UTF-16, all other strings are UTF-8.
+ * - String views are not null-terminated, and can be NULL if they are empty.
  * - Functions can be called from any thread, unless noted otherwise.
  * - Functions that can fail log the reason of the failure.
  * - Callbacks must not throw exceptions, and must not destroy the engine.
@@ -27,7 +28,7 @@ extern "C" {
 typedef struct tagl_engine tagl_engine;
 
 /* Can be called from any thread, even concurrently. The message is only valid during the call. */
-typedef void (*tagl_log_callback)(void* user_data, tagl_log_level level, tagl_string_view message);
+typedef void (*tagl_log_callback)(void* user_data, tagl_log_level level, tagl_utf8_string_view message);
 
 /*
  * Tells that there are new events to request. There is one publication for each import, even if it fails.
@@ -57,18 +58,18 @@ TAGLIATELLE_API void tagl_engine_destroy(tagl_engine* engine);
  * Splits a line of input into the text of the event attributes. Returns false to skip the line.
  *
  * Fields are indexed by tagl_attribute, and are initially empty. They are copied after the callback returns,
- * so they should refer to the line or to static text.
+ * so they should refer to the line or to static text. Invalid UTF-8 sequences are replaced by U+FFFD.
  * Format of timestamps: YYYY-MM-DD hh:mm:ss[.fraction], in UTC.
  *
  * Called on the thread of the engine.
  */
-typedef bool (*tagl_parse_callback)(void* user_data, tagl_string_view line, tagl_string_view fields[tagl_attribute_count]);
+typedef bool (*tagl_parse_callback)(void* user_data, tagl_utf8_string_view line, tagl_utf8_string_view fields[tagl_attribute_count]);
 
 /*
  * Registers a source of events with its parser. The user data is passed to the parser.
  * Events have the resulting ID in their metadata. Returns false on failure.
  */
-TAGLIATELLE_API bool tagl_register_event_source(tagl_engine* engine, tagl_string_view info,
+TAGLIATELLE_API bool tagl_register_event_source(tagl_engine* engine, tagl_utf8_string_view info,
                                                 tagl_parse_callback parser, void* user_data,
                                                 uint64_t* source_id);
 
@@ -99,7 +100,7 @@ TAGLIATELLE_API uint64_t tagl_get_batch_size(void);
 TAGLIATELLE_API tagl_event_batch tagl_get_batch(const tagl_engine* engine, uint64_t batch_index);
 
 /* Returns the text of a static or dynamic enum attribute, which remains valid until the engine is destroyed */
-TAGLIATELLE_API tagl_string_view tagl_decode_enum(const tagl_engine* engine, tagl_attribute attribute, uint64_t encoded);
+TAGLIATELLE_API tagl_utf16_string_view tagl_decode_enum(const tagl_engine* engine, tagl_attribute attribute, uint64_t encoded);
 
 /* ---------------------------------------------------------------- */
 

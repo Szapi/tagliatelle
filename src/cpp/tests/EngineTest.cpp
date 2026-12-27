@@ -42,6 +42,16 @@ namespace
         return std::format("h{},2026-12-27 08:00:00,Low,{},0.5,tag{},text {}\n", n % 100, n, n / 20, n);
     }
 
+    std::u16string_view View(const tagl_utf16_string_view str) { return { str.str, str.len }; }
+
+    // Formats an ASCII text
+    template<class...Args>
+    std::u16string Utf16(const std::format_string<const Args&...> format, const Args&...args)
+    {
+        const auto text = std::format(format, args...);
+        return { text.begin(), text.end() };
+    }
+
     class TempFile
     {
     public:
@@ -121,8 +131,8 @@ TEST_CASE("Engine imports a file and serves its events", "[Engine]")
     CHECK(batch.generation == 1);
     CHECK(batch.events[0].m_Line == 1);
     CHECK(batch.events[1].m_Line == 3);
-    CHECK(std::string_view{batch.events[1].m_Text.str, batch.events[1].m_Text.len} == "third");
-    CHECK(engine->DecodeEnum(tagl_attribute_Host, batch.events[0].m_Host) == "pc");
+    CHECK(View(batch.events[1].m_Text) == u"third");
+    CHECK(engine->DecodeEnum(tagl_attribute_Host, batch.events[0].m_Host) == u"pc");
     CHECK(engine->GetBatch(1).events.empty());
     CHECK(engine.CountLogs(logging::Level::Warning) == 1);
     CHECK(engine.CountLogs(logging::Level::Error) == 0);
@@ -170,6 +180,25 @@ TEST_CASE("Engine keeps the events that precede a parser failure", "[Engine]")
     CHECK(engine.CountLogs(logging::Level::Error) == 1);
 }
 
+TEST_CASE("Engine replaces invalid UTF-8", "[Engine]")
+{
+    const TempFile file{"utf8", "pc,2026-12-27 08:00:00,High,1,0.5,x,\xC3\xA1\n"
+                                "p\xE1,2026-12-27 08:00:00,High,2,0.5,x,\xFF!\n"
+                                "p\xE1,2026-12-27 08:00:00,High,3,0.5,x,valid\n"};
+    TestEngine engine;
+    const auto source = engine->RegisterEventSource("source", SplitLine);
+    engine->PushMessage(commands::ImportEventsFromFiles{ source, {file.Path()} });
+    CHECK(engine.WaitFor(1).eventCount == 3);
+
+    const auto events = engine->GetBatch(0).events;
+    REQUIRE(events.size() == 3);
+    CHECK(View(events[0].m_Text) == u"\u00E1");
+    CHECK(View(events[1].m_Text) == u"\uFFFD!");
+    CHECK(engine->DecodeEnum(tagl_attribute_Host, events[1].m_Host) == u"p\uFFFD");
+    CHECK(events[1].m_Host == events[2].m_Host);
+    CHECK(engine.CountLogs(logging::Level::Warning) == 1); // For the whole file
+}
+
 // A stress test: it can reveal data races, but cannot prove that there are none
 TEST_CASE("Engine serves events during an import", "[Engine]")
 {
@@ -204,9 +233,9 @@ TEST_CASE("Engine serves events during an import", "[Engine]")
             {
                 const auto n  = count++;
                 const bool ok = event.m_Line == static_cast<int>(n)
-                             && engine->DecodeEnum(tagl_attribute_Host, event.m_Host) == std::format("h{}", n % 100)
-                             && engine->DecodeEnum(tagl_attribute_Tag, event.m_Tag) == std::format("tag{}", n / 20)
-                             && std::string_view{event.m_Text.str, event.m_Text.len} == std::format("text {}", n);
+                             && engine->DecodeEnum(tagl_attribute_Host, event.m_Host) == Utf16("h{}", n % 100)
+                             && engine->DecodeEnum(tagl_attribute_Tag, event.m_Tag) == Utf16("tag{}", n / 20)
+                             && View(event.m_Text) == Utf16("text {}", n);
                 errors += !ok;
             }
         }

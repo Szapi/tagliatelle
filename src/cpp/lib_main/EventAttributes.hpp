@@ -42,10 +42,23 @@ namespace tagl
 ///////////////////////////////////////////////////////////////////////////
 // TextAttribute
 
+    // What to do with texts that need more than MaxBytes
     enum class LongTextHandlingStrategy
     {
-        Truncate,
-        Keep
+        Truncate, // At the last grapheme boundary that fits into the limit
+        Keep      // Stored separately
+    };
+
+    // Texts are stored in pages, so that short ones take no more memory than necessary.
+    // Both sizes are in bytes of UTF-16 text, which has 2 bytes for most characters, including ASCII.
+    template<class T>
+    concept HasTextStorageParameters = requires()
+    {
+        typename std::integral_constant<std::size_t, T::PageSize>;
+        typename std::integral_constant<std::size_t, T::MaxBytes>;
+        typename std::integral_constant<LongTextHandlingStrategy, T::LongTextHandling>;
+        requires T::PageSize >= T::MaxBytes;
+        requires T::MaxBytes >= sizeof(char16_t);
     };
 
     template<class T>
@@ -53,19 +66,15 @@ namespace tagl
     {
         requires EventAttribute<T>;
         requires T::Kind == AttributeKind::Text;
-        typename std::integral_constant<std::size_t, T::PageSize>;
-        typename std::integral_constant<std::size_t, T::MaxLength>;
-        typename std::integral_constant<LongTextHandlingStrategy, T::LongTextHandling>;
-        requires T::PageSize >= T::MaxLength;
-        requires T::MaxLength > 0;
+        requires HasTextStorageParameters<T>;
     };
 
-    #define DEFINE_TEXT_PART(name, maxLen, pageSize, longTextHandling)                  \
+    #define DEFINE_TEXT_PART(name, maxBytes, pageSize, longTextHandling)                \
         class name final { public:                                                      \
             NOT_TIEBRAKER;                                                              \
             inline static constexpr AttributeKind Kind = AttributeKind::Text;           \
-            inline static constexpr std::size_t MaxLength = maxLen;                     \
-            inline static constexpr std::size_t PageSize  = pageSize;                   \
+            inline static constexpr std::size_t MaxBytes = maxBytes;                    \
+            inline static constexpr std::size_t PageSize = pageSize;                    \
             inline static constexpr LongTextHandlingStrategy LongTextHandling = LongTextHandlingStrategy:: longTextHandling; \
         }; \
         static_assert(tagl::TextAttribute<name>)
@@ -134,19 +143,15 @@ namespace tagl
     {
         requires EventAttribute<T>;
         requires T::Kind == AttributeKind::DynamicEnum;
-        typename std::integral_constant<std::size_t, T::PageSize>;
-        typename std::integral_constant<std::size_t, T::MaxLength>;
-        typename std::integral_constant<LongTextHandlingStrategy, T::LongTextHandling>;
-        requires T::PageSize >= T::MaxLength;
-        requires T::MaxLength > 0;
+        requires HasTextStorageParameters<T>;
     };
 
-    #define DEFINE_DYNAMIC_ENUM_PART(name, maxLen, pageSize, longTextHandling)                  \
+    #define DEFINE_DYNAMIC_ENUM_PART(name, maxBytes, pageSize, longTextHandling)                \
         class name final { public:                                                              \
             NOT_TIEBRAKER;                                                                      \
             inline static constexpr AttributeKind Kind = AttributeKind::DynamicEnum;            \
-            inline static constexpr std::size_t MaxLength = maxLen;                             \
-            inline static constexpr std::size_t PageSize  = pageSize;                           \
+            inline static constexpr std::size_t MaxBytes = maxBytes;                            \
+            inline static constexpr std::size_t PageSize = pageSize;                            \
             inline static constexpr LongTextHandlingStrategy LongTextHandling = LongTextHandlingStrategy:: longTextHandling; \
         }; \
         static_assert(tagl::DynamicEnumAttribute<name>)

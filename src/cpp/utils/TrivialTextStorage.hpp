@@ -10,14 +10,17 @@
 namespace tagl
 {
 
-    class TrivialTextStorage
+    template<class Char>
+    class BasicTrivialTextStorage
     {
+        using View = std::basic_string_view<Char>;
+
     public:
-        TrivialTextStorage() = default;
+        BasicTrivialTextStorage() = default;
 
-        MOVE_ONLY(TrivialTextStorage);
+        MOVE_ONLY(BasicTrivialTextStorage);
 
-        [[nodiscard]] auto Store(std::string_view str) -> std::string_view
+        [[nodiscard]] auto Store(View str) -> View
         {
             return storage.emplace_back(str);
         }
@@ -26,24 +29,26 @@ namespace tagl
         class StorageInterface
         {
         public:
-            StorageInterface(TrivialTextStorage& impl) : impl {&impl} {}
+            StorageInterface(BasicTrivialTextStorage& impl) : impl {&impl} {}
             COPYABLE(StorageInterface);
 
-            [[nodiscard]] std::string_view Store(std::string_view str)
+            [[nodiscard]] View Store(View str)
             {
                 return impl->Store(str);
             }
 
         private:
-            TrivialTextStorage* impl;
+            BasicTrivialTextStorage* impl;
         };
 
-        static_assert(concepts::StableTextStorageInterface<StorageInterface>);
+        static_assert(concepts::StableTextStorageInterface<StorageInterface, Char>);
         
         [[nodiscard]] StorageInterface GetInterface() { return {*this}; }
 
     private:
-        std::deque<std::string> storage; // Never moves the strings, so views of short (SSO) strings remain valid, too
+        std::deque<std::basic_string<Char>> storage; // Never moves the strings, so views of short (SSO) strings remain valid, too
     };
+
+    using TrivialTextStorage = BasicTrivialTextStorage<char>;
     
 } // namespace tagl

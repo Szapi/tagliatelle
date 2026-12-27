@@ -22,8 +22,9 @@ namespace
 
     using namespace std::chrono_literals;
 
-    std::string_view View(const tagl_string_view str) { return { str.str, str.len }; }
-    tagl_string_view ToC(const std::string_view str) { return { str.data(), str.size() }; }
+    std::string_view View(const tagl_utf8_string_view str) { return { str.str, str.len }; }
+    std::u16string_view View(const tagl_utf16_string_view str) { return { str.str, str.len }; }
+    tagl_utf8_string_view ToC(const std::string_view str) { return { str.data(), str.size() }; }
 
     // User data of the callbacks
     struct Context
@@ -46,7 +47,7 @@ namespace
         }
     };
 
-    void OnLog(void* userData, tagl_log_level level, tagl_string_view)
+    void OnLog(void* userData, tagl_log_level level, tagl_utf8_string_view)
     {
         auto& context = *static_cast<Context*>(userData);
         std::lock_guard lock{context.mutex};
@@ -59,7 +60,7 @@ namespace
     }
 
     // The line is the text of the event, and the user data is the name of the host. Skips lines that start with '#'.
-    bool ParseLine(void* userData, tagl_string_view line, tagl_string_view* fields)
+    bool ParseLine(void* userData, tagl_utf8_string_view line, tagl_utf8_string_view* fields)
     {
         if (View(line).starts_with('#'))
             return false;
@@ -89,7 +90,7 @@ TEST_CASE("C API imports a file and serves its events", "[Api]")
     // Not in ASCII, because paths should be UTF-8
     const auto path = std::filesystem::temp_directory_path()
         / std::format(L"tagliatelle_\u00e1rv\u00edz_{}", std::chrono::steady_clock::now().time_since_epoch().count());
-    std::ofstream{path} << "first\n#skipped\nsecond\n";
+    std::ofstream{path} << "first\n#skipped\n\xC3\xA1rv\xC3\xADz\n";
     const auto u8Path = path.u8string();
     const std::string utf8Path(u8Path.begin(), u8Path.end());
 
@@ -119,9 +120,9 @@ TEST_CASE("C API imports a file and serves its events", "[Api]")
     const auto& event = batch.events[1];
     CHECK(event.m_0_tagl_metadata.sourceID == sourceID);
     CHECK(event.m_Line == 7);
-    CHECK(View(event.m_Text) == "second");
-    CHECK(View(tagl_decode_enum(engine.get(), tagl_attribute_Host, event.m_Host)) == "pc");
-    CHECK(View(tagl_decode_enum(engine.get(), tagl_attribute_Level, event.m_Level)) == "Medium");
+    CHECK(View(event.m_Text) == u"\u00E1rv\u00EDz");
+    CHECK(View(tagl_decode_enum(engine.get(), tagl_attribute_Host, event.m_Host)) == u"pc");
+    CHECK(View(tagl_decode_enum(engine.get(), tagl_attribute_Level, event.m_Level)) == u"Medium");
     CHECK(View(tagl_decode_enum(engine.get(), tagl_attribute_Tag, event.m_Tag)).empty());
 
     CHECK(tagl_get_batch_size() >= batch.event_count);

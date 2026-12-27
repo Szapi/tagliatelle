@@ -108,12 +108,15 @@ Example (conceptual):
 
 Attributes may define additional parameters, such as:
 
-- maximum allowed text length
+- maximum text size, in bytes
 - behavior when the limit is exceeded:
   - truncate
   - reject
   - redirect to a dedicated long-text storage
 - whether the attribute is mandatory or optional
+
+Texts are stored as UTF-16, so the size limit applies to that: most characters, including ASCII, take 2 bytes.  
+Truncation never splits a grapheme (user-perceived character): the text ends at the last grapheme boundary that still fits into the limit.
 
 These rules are enforced consistently by the backend.
 

@@ -194,6 +194,7 @@ TEST_CASE("StableTextBuffer does not use any space for empty strings", "[StableT
 
     REQUIRE(buf.Store("").empty());
     REQUIRE(buf.Store(std::string_view{}).empty());
+    REQUIRE(buf.Store("").data() == nullptr); // Does not refer to the given string
     REQUIRE(PageCount(buf) == 0);
 
     const auto first = buf.Store("abc");
@@ -204,6 +205,21 @@ TEST_CASE("StableTextBuffer does not use any space for empty strings", "[StableT
     // The page is full
     REQUIRE(buf.Store("").empty());
     REQUIRE(PageCount(buf) == 1);
+}
+
+TEST_CASE("StableTextBuffer has pages of the same size for wider characters", "[StableTextBuffer]")
+{
+    StableTextBuffer<PageSize, char16_t> buf; // 4 characters in each page
+
+    const auto first  = buf.Store(u"ab");
+    const auto second = buf.Store(u"cd");
+    REQUIRE(second.data() == first.data() + 2);
+
+    const auto third = buf.Store(u"efgh");
+    REQUIRE(third.data() != second.data() + 2);
+    REQUIRE(first == u"ab");
+    REQUIRE(second == u"cd");
+    REQUIRE(third == u"efgh");
 }
 
 #ifdef ENABLE_DEBUG_MACROS

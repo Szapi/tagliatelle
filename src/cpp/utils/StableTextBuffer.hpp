@@ -12,10 +12,13 @@ namespace tagl
 {
 
     // Text buffer that can grow indefinitely without invalidating
-    // existing views to this buffer.
-    template <std::size_t PageSz>
+    // existing views to this buffer. The size of the pages is in bytes.
+    template <std::size_t PageSz, class Char = char> requires (PageSz >= sizeof(Char))
     class StableTextBuffer
     {
+        using View = std::basic_string_view<Char>;
+
+        inline static constexpr std::size_t PageLength = PageSz / sizeof(Char);
 
         class Page
         {
@@ -25,24 +28,24 @@ namespace tagl
                 return occupied == 0;
             }
 
-            bool CanFit(const std::string_view str) const
+            bool CanFit(const View str) const
             {
-                const auto remainingSpace = PageSz - occupied;
+                const auto remainingSpace = PageLength - occupied;
                 return str.size() <= remainingSpace;
             }
 
-            [[nodiscard]] std::string_view StoreUnsafe(const std::string_view str)
+            [[nodiscard]] View StoreUnsafe(const View str)
             {
                 ASSERT(
                     CanFit(str),
                     F_("StoreUnsafe: cannot fit string of length {}, remaining space is {}, page size is {}",
-                        str.size(), PageSz - occupied, PageSz)
+                        str.size(), PageLength - occupied, PageLength)
                 );
                 const auto len = str.length();
                 const auto dst = data.begin() + occupied;
                 std::copy_n(str.begin(), len, dst);
                 occupied += len;
-                return std::string_view{ std::addressof(*dst), len };
+                return View{ std::addressof(*dst), len };
             }
 
             void Recycle()
@@ -54,7 +57,7 @@ namespace tagl
             IMMOVABLE(Page);
 
         private:
-            std::array<char, PageSz> data;
+            std::array<Char, PageLength> data;
             std::size_t occupied = 0;
         };
 
@@ -66,7 +69,7 @@ namespace tagl
             StorageInterface(StableTextBuffer& bufIn) : buf {&bufIn} {}
             COPYABLE(StorageInterface);
 
-            [[nodiscard]] std::string_view Store(std::string_view str)
+            [[nodiscard]] View Store(View str)
             {
                 return buf->Store(str);
             }
@@ -75,7 +78,7 @@ namespace tagl
             StableTextBuffer* buf;
         };
 
-        static_assert(concepts::StableTextStorageInterface<StorageInterface>);
+        static_assert(concepts::StableTextStorageInterface<StorageInterface, Char>);
 
         [[nodiscard]] StorageInterface GetInterface() { return {*this}; }
 
@@ -115,12 +118,12 @@ namespace tagl
         }
 
         // Copies the given string to the buffer and returns a view of it
-        [[nodiscard]] std::string_view Store(const std::string_view str)
+        [[nodiscard]] View Store(const View str)
         {
-            ASSERT(str.size() <= PageSz, F_("StableTextBuffer: cannot fit string of length {}, page size is only {}", str.size(), PageSz));
+            ASSERT(str.size() <= PageLength, F_("StableTextBuffer: cannot fit string of length {}, page size is only {}", str.size(), PageLength));
 
             if (str.empty()) [[unlikely]]
-                return str;
+                return {}; // Not a view of the given string, because that can be temporary
 
             if (pages.empty()) [[unlikely]]
                 return pages.emplace_front().StoreUnsafe(str);

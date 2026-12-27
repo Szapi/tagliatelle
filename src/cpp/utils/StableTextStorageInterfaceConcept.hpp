@@ -6,19 +6,11 @@
 namespace tagl::concepts
 {
 
-    namespace _detail
+    template<class T, class Char = char>
+    concept StableTextStorageInterface = requires (T& t, std::basic_string_view<Char> sv)
     {
-
-        template<class T>
-        concept StableTextStorageInterface = requires (T& t, std::string_view sv)
-        {
-            { t.Store(sv) } -> std::same_as<std::string_view>;
-            requires std::copyable<T>;
-        };
-
-    }
-
-    template<class T, class ... Us>
-    concept StableTextStorageInterface = (_detail::StableTextStorageInterface<T> && (_detail::StableTextStorageInterface<Us> && ...));
+        { t.Store(sv) } -> std::same_as<std::basic_string_view<Char>>;
+        requires std::copyable<T>;
+    };
 
 } // namespace tagl::concepts
