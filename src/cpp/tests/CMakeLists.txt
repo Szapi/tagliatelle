@@ -5,6 +5,7 @@ setup_lib_main(
 )
 
 add_executable(tests
+    ApiTest.cpp
     AutoVectorTest.cpp
     EngineTest.cpp
     EventPoolTest.cpp

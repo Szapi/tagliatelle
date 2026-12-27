@@ -8,7 +8,7 @@
 namespace tagl::commands
 {
 
-    // Imports the lines of text files, using the parser of the given event source
+    // Imports the lines of text files, using the parser of the given event source. Paths are UTF-8.
     struct ImportEventsFromFiles
     {
         SourceToken source;

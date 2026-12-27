@@ -2,8 +2,8 @@
 ##
 ## Builds lib_main specialized on one event class, as a single library:
 ## static by default, or shared (DLL) if SHARED is given.
-## Clients of the library only see the headers in lib_main/include, and the generated
-## ReflectedApiTypes.h that contains the C API types of the event class.
+## Clients can only use the C API of the library: the headers in lib_main/include, and the
+## generated ReflectedApiTypes.h that contains the types of the event class.
 ##
 ## Usage:
 ##   setup_lib_main(
@@ -59,13 +59,11 @@ function(setup_lib_main)
         ${lib_main_src_dir}/Engine.cpp
         ${lib_main_src_dir}/EventPool.cpp
         ${lib_main_src_dir}/StaticAssertions.cpp
+        ${lib_main_src_dir}/tagliatelle_api.cpp
     )
 
     if(ARG_SHARED)
-        add_library(${lib_target} SHARED
-            ${TAGLIATELLE_SOURCES}
-            ${lib_main_src_dir}/tagliatelle_api.cpp
-        )
+        add_library(${lib_target} SHARED ${TAGLIATELLE_SOURCES})
         set_target_properties(${lib_target} PROPERTIES
             VERSION ${PROJECT_VERSION}
             SOVERSION 1

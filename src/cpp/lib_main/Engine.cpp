@@ -1,17 +1,13 @@
 #include "Engine.hpp"
 
 #include <array>
-#include <atomic>
 #include <exception>
+#include <filesystem>
 #include <fstream>
-#include <queue>
 #include <set>
 #include <stdexcept>
-#include <thread>
 
-#include "EventPool.hpp"
 #include "FormatUtils.hpp"
-#include "MutexGuarded.hpp"
 #include "Utils.hpp"
 
 namespace tagl
@@ -23,63 +19,12 @@ namespace
     constexpr std::size_t MergeThreshold = 64u * EventBatchSize;
 }
 
-struct Engine::Impl
-{
-    Impl(const EngineArgs&);
-    ~Impl();
-    IMMOVABLE(Impl);
-
-    void PushMessage(Message message);
-    void PopAndHandleMessage();
-
-    void ImportEvents(const commands::ImportEventsFromFiles& command);
-    void ImportFile(const SourceToken& source, const std::string& path);
-    void PublishEvents();
-
-    logging::Endpoint& logger;
-    const std::function<void(const Publication&)> onPublish;
-    ConfiguredEventPool eventPool{};
-    MutexGuarded<std::queue<Message>> messageQueue{};
-    std::atomic_flag pendingMessage;
-    std::unique_ptr<std::jthread> mainMessageThread; // Uses the other members, so it must be the last one
-};
-
-///////////////////////////////////////////////////////////////////////////
-// Engine
-
 std::expected<std::unique_ptr<Engine>, std::string> Engine::CreateAndRun(const EngineArgs& args)
 {
     return std::make_unique<Engine>(args);
 }
 
-Engine::Engine(const EngineArgs& args) : impl{std::make_unique<Impl>(args)} {}
-
-Engine::~Engine() = default;
-
-void Engine::PushMessage(Message message)
-{
-    impl->PushMessage(std::move(message));
-}
-
-SourceToken Engine::RegisterEventSource(const std::string_view info, EventParser parser)
-{
-    return impl->eventPool.RegisterEventSource(info, std::move(parser));
-}
-
-EventBatch Engine::GetBatch(const std::size_t batchIndex) const
-{
-    return impl->eventPool.GetBatch(batchIndex);
-}
-
-std::string_view Engine::DecodeEnum(const tagl_attribute attribute, const std::uint64_t encoded) const
-{
-    return impl->eventPool.DecodeEnum(attribute, encoded);
-}
-
-///////////////////////////////////////////////////////////////////////////
-// Engine::Impl
-
-Engine::Impl::Impl(const EngineArgs& args) : logger{args.logger}, onPublish{args.onPublish}
+Engine::Engine(const EngineArgs& args) : logger{args.logger}, onPublish{args.onPublish}
 {
     logger.Info("Engine created");
     this->mainMessageThread = std::make_unique<std::jthread>([&](std::stop_token stopToken) -> void
@@ -95,7 +40,7 @@ Engine::Impl::Impl(const EngineArgs& args) : logger{args.logger}, onPublish{args
     });
 }
 
-Engine::Impl::~Impl()
+Engine::~Engine()
 {
     PushMessage(tagl::commands::Shutdown{});
     mainMessageThread->join();
@@ -103,7 +48,7 @@ Engine::Impl::~Impl()
     logger.Info("Engine destroyed");
 }
 
-void Engine::Impl::PushMessage(Message message)
+void Engine::PushMessage(Message message)
 {
     messageQueue([&](std::queue<Message>& queue)
     {
@@ -113,7 +58,22 @@ void Engine::Impl::PushMessage(Message message)
     pendingMessage.notify_one();
 }
 
-void Engine::Impl::PopAndHandleMessage()
+SourceToken Engine::RegisterEventSource(const std::string_view info, EventParser parser)
+{
+    return eventPool.RegisterEventSource(info, std::move(parser));
+}
+
+EventBatch Engine::GetBatch(const std::size_t batchIndex) const
+{
+    return eventPool.GetBatch(batchIndex);
+}
+
+std::string_view Engine::DecodeEnum(const tagl_attribute attribute, const std::uint64_t encoded) const
+{
+    return eventPool.DecodeEnum(attribute, encoded);
+}
+
+void Engine::PopAndHandleMessage()
 {
     const auto message = messageQueue([&](std::queue<Message>& queue) -> Message
     {
@@ -141,7 +101,7 @@ void Engine::Impl::PopAndHandleMessage()
     // TODO handle ClearEventPool
 }
 
-void Engine::Impl::ImportEvents(const commands::ImportEventsFromFiles& command)
+void Engine::ImportEvents(const commands::ImportEventsFromFiles& command)
 {
     // Import in a predictable order
     for (const auto& path : std::set<std::string>(command.filePaths.begin(), command.filePaths.end()))
@@ -160,11 +120,12 @@ void Engine::Impl::ImportEvents(const commands::ImportEventsFromFiles& command)
     PublishEvents();
 }
 
-void Engine::Impl::ImportFile(const SourceToken& source, const std::string& path)
+void Engine::ImportFile(const SourceToken& source, const std::string& path)
 {
     const auto& parser = eventPool.GetParser(source);
 
-    std::ifstream file{path, std::ios::binary};
+    const std::filesystem::path utf8Path{std::u8string(path.begin(), path.end())};
+    std::ifstream file{utf8Path, std::ios::binary};
     if (!file)
         throw std::runtime_error("Cannot open the file");
 
@@ -218,7 +179,7 @@ void Engine::Impl::ImportFile(const SourceToken& source, const std::string& path
     logger.Info(F_("Imported {} events from '{}'", importedLines, path));
 }
 
-void Engine::Impl::PublishEvents()
+void Engine::PublishEvents()
 {
     const auto publication = eventPool.Publish();
     if (!onPublish)

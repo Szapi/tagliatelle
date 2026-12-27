@@ -64,7 +64,7 @@ namespace tagl
         [[nodiscard]] auto Encode(const auto& str) -> EncodedType
         {
             std::string_view cpp_view = storage.Store(str);
-            return tagl_string_view{ .str = const_cast<char*>(cpp_view.data()), .len = cpp_view.length() };
+            return tagl_string_view{ .str = cpp_view.data(), .len = cpp_view.length() };
         }
 
         [[nodiscard]] auto Decode(const EncodedType e) const -> std::string_view

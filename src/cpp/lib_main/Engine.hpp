@@ -1,19 +1,23 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <expected>
 #include <functional>
 #include <memory>
+#include <queue>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <variant>
 
 #include "ClassUtils.hpp"
 #include "EventBatch.hpp"
+#include "EventPool.hpp"
 #include "EventSource.hpp"
-#include "ExportDefs.h"
 #include "LoggingEndpoint.hpp"
 #include "MainCommands.hpp"
+#include "MutexGuarded.hpp"
 
 namespace tagl
 {
@@ -29,14 +33,14 @@ namespace tagl
 
     // This class is the main entry point for the backend logic.
     // It runs the main message loop to perform commands for the frontend.
-    // Only the members marked with TAGLIATELLE_API are exported from the shared library.
+    // Clients can only use it through the C API, see tagliatelle_api.h.
     class Engine
     {
     public:
-        TAGLIATELLE_API static std::expected<std::unique_ptr<Engine>, std::string> CreateAndRun(const EngineArgs&);
+        static std::expected<std::unique_ptr<Engine>, std::string> CreateAndRun(const EngineArgs&);
 
         Engine(const EngineArgs&); // Use the factory method to instantiate!
-        TAGLIATELLE_API ~Engine();
+        ~Engine();
         IMMOVABLE(Engine);
 
         using Message = std::variant<
@@ -45,23 +49,33 @@ namespace tagl
             tagl::commands::Shutdown
         >;
 
-        TAGLIATELLE_API void PushMessage(Message message);
+        void PushMessage(Message message);
 
         // The members below can be called from any thread
 
-        [[nodiscard]] TAGLIATELLE_API SourceToken RegisterEventSource(std::string_view info, EventParser parser);
+        [[nodiscard]] SourceToken RegisterEventSource(std::string_view info, EventParser parser);
 
         // Batch N contains the published events from index N * EventBatchSize.
         // Returns no events if the index is out of range.
-        [[nodiscard]] TAGLIATELLE_API EventBatch GetBatch(std::size_t batchIndex) const;
+        [[nodiscard]] EventBatch GetBatch(std::size_t batchIndex) const;
 
         // Returns the text of a static or dynamic enum attribute, which remains valid as long as the Engine exists
-        [[nodiscard]] TAGLIATELLE_API std::string_view DecodeEnum(tagl_attribute attribute, std::uint64_t encoded) const;
+        [[nodiscard]] std::string_view DecodeEnum(tagl_attribute attribute, std::uint64_t encoded) const;
 
     private:
-        // Hides everything that depends on the event class from the client
-        struct Impl;
-        std::unique_ptr<Impl> impl;
+        void PopAndHandleMessage();
+
+        void ImportEvents(const commands::ImportEventsFromFiles& command);
+        void ImportFile(const SourceToken& source, const std::string& path);
+        void PublishEvents();
+
+    private:
+        logging::Endpoint& logger;
+        const std::function<void(const Publication&)> onPublish;
+        ConfiguredEventPool eventPool{};
+        MutexGuarded<std::queue<Message>> messageQueue{};
+        std::atomic_flag pendingMessage;
+        std::unique_ptr<std::jthread> mainMessageThread; // Uses the other members, so it must be the last one
     };
 
 } // namespace tagl

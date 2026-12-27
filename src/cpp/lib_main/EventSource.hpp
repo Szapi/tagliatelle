@@ -20,9 +20,9 @@ namespace tagl
     // Parsers are called on the main message thread of the Engine.
     using EventParser = std::function<bool(std::string_view line, std::span<std::string_view> fields)>;
 
-    class SourceTokenAccess; // Internal
+    class SourceTokenAccess;
 
-    // Identifies a registered event source. Only the library can create or read it.
+    // Identifies a registered event source. Its content is only accessible through SourceTokenAccess.
     class SourceToken
     {
     public:
