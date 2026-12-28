@@ -31,11 +31,33 @@ consteval auto DefineEncodedEvent(tagl::EventClass<Attr...>) -> std::string_view
         return m::dealias(encoding);
     };
 
+    auto standardNameOf = [](const m::info type) -> std::string_view
+    {
+        if (m::is_floating_point_type(type))
+            throw m::exception("Floating point encoded types are not yet supported", type);
+
+        if (!m::is_integral_type(type))
+            return m::display_string_of(type);
+
+        std::string_view result;
+        switch(m::bit_size_of(type))
+        {
+            case 8:  result = "uint8_t";  break;
+            case 16: result = "uint16_t"; break;
+            case 32: result = "uint32_t"; break;
+            case 64: result = "uint64_t"; break;
+            default: throw m::exception("Unsupported integer type", type);
+        }
+        if (m::is_signed_type(type))
+            result.remove_prefix(1);
+        return result;
+    };
+
     const std::vector attributes  = {^^Attr...};
 
     auto types = v::concat(
         v::single("tagl_event_metadata"sv),
-        attributes | v::transform(encodingOf) | v::transform(m::display_string_of)
+        attributes | v::transform(encodingOf) | v::transform(standardNameOf)
     );
     const std::size_t longestType = r::max(types | v::transform(&std::string_view::size));
                                        
